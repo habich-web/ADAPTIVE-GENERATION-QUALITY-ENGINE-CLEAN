@@ -48,6 +48,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          repository: habich-web/RETRO-FPS-FACTORY
+          ref: 410eee4d36f18d7ab6a3457b1810e391dd2b0b5f
+          path: factory-checkouts/fps-candidate
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -55,3 +61,4 @@ jobs:
         run: |
           python -m pip install --only-binary=:all: Pillow==12.3.0
           python -B factory_contract_smoke.py factory-checkouts/fps factory-checkouts/platform
+          python -B paired_contract.py factory-checkouts/fps factory-checkouts/fps-candidate factory-checkouts/platform
