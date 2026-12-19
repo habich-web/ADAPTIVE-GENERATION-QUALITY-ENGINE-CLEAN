@@ -1,0 +1,33 @@
+name: Cross-factory task priority queue
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["AGQE verification"]
+    types: [completed]
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+concurrency:
+  group: agqe-cross-factory-task-queue
+  cancel-in-progress: true
+jobs:
+  rank:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test deterministic queue rules
+        run: python -m unittest discover -s tests -p 'test_factory_task_queue.py' -v
+      - name: Rank the two factory queues without changing them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/factory_task_queue.py
