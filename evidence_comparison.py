@@ -24,8 +24,9 @@ def compare_reports(before, after):
                       'deaths_delta':y['deaths']-x['deaths']}
     comparable=[k for k in changes if a[k]['completed'] and b[k]['completed']]
     return {'completed_cohort':{'stages':comparable,
-                                'frames_delta':sum(changes[k]['frames_delta'] for k in comparable),
-                                'deaths_delta':sum(changes[k]['deaths_delta'] for k in comparable)},
+                                'comparable':bool(comparable),
+                                'frames_delta':sum(changes[k]['frames_delta'] for k in comparable) if comparable else None,
+                                'deaths_delta':sum(changes[k]['deaths_delta'] for k in comparable) if comparable else None},
             'status':'NOT_VERIFIED','promotion_authorized':False,
             'regressions':[k for k,v in changes.items() if v['completion_delta']<0],
             'improvements':[k for k,v in changes.items() if v['completion_delta']>0],
