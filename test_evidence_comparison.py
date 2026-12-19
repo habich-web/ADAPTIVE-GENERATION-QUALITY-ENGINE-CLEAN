@@ -113,5 +113,5 @@ class EvidenceComparisonTests(unittest.TestCase):
             before,after=report(),report()
             (before if position=='before' else after)['cases']['stage']=None
             with self.subTest(position=position):
-                with self.assertRaises((ValueError,TypeError)):
+                with self.assertRaisesRegex(ValueError,'stage entries must be mappings'):
                     compare_reports(before,after)
