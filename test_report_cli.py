@@ -20,6 +20,8 @@ class ReportCliTests(unittest.TestCase):
                 data=json.loads(out.getvalue())
                 self.assertFalse(data['promotion_authorized'])
                 if expected==0:
+                    self.assertFalse(data['task_plan']['write_authorized'])
+                    self.assertEqual(data['task_plan']['tasks'][0]['repository'],'habich-web/RETRO-FPS-FACTORY')
                     self.assertEqual(data['summary']['reports'][0]['reachable_goals'],1)
                     self.assertEqual(data['recommendations']['advice'][0]['code'],'FPS_RUNTIME_EVIDENCE_MISSING')
                 else:

@@ -30,6 +30,8 @@ def main(argv=None):
             try:
                 output['summary']=summarize(results)
                 output['recommendations']=recommend(results)
+                from evidence_task_plan import plan_tasks
+                output['task_plan']=plan_tasks(results)
             except ValueError:
                 output['report_status']='INVALID_EVIDENCE'
     print(json.dumps(output,allow_nan=False,sort_keys=True))
