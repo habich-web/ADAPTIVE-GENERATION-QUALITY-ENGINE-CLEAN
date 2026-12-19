@@ -31,4 +31,7 @@ def run(fps,platform):
 
 if __name__=='__main__':
     if len(sys.argv)!=3: raise SystemExit('usage: python factory_contract_smoke.py FPS_CHECKOUT PLATFORM_CHECKOUT')
-    print(json.dumps(run(*sys.argv[1:]),sort_keys=True,allow_nan=False))
+    from evidence_report import summarize
+    from evidence_task_plan import plan_tasks
+    results=run(*sys.argv[1:])
+    print(json.dumps(dict(results=results,summary=summarize(results),task_plan=plan_tasks(results)),sort_keys=True,allow_nan=False))
