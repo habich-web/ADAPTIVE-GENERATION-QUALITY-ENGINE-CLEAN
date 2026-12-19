@@ -41,7 +41,7 @@ def _one(pattern, lines, label):
     matches = [pattern.fullmatch(line.strip()) for line in lines if line.strip().startswith(label)]
     if len(matches) != 1 or matches[0] is None:
         raise ValueError(f"expected exactly one {label} record")
-    return matches[0].group(1) if label.endswith(":") else matches[0]
+    return matches[0]
 
 
 def parse_fps_device_context(text):
@@ -50,7 +50,8 @@ def parse_fps_device_context(text):
         raise ValueError("invalid device context text")
     lines = text.splitlines()
     device = _one(_DEVICE, lines, "FPS_BENCHMARK_DEVICE:")
-    context = _one(_CONTEXT, lines, "FPS_BENCHMARK_CONTEXT:")
+    context_match = _one(_CONTEXT, lines, "FPS_BENCHMARK_CONTEXT:")
+    context = context_match.group(1)
     vendor, renderer, gl_version = (_known(x) for x in device.groups())
     fields = {}
     for key in ("mode", "seed", "level_seed", "room", "yaw_rad", "pitch_rad",
