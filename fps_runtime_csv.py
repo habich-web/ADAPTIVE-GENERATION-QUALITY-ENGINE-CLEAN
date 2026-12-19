@@ -7,9 +7,13 @@ def summarize_fps_csv(stream):
     required={'elapsed_s','frames','average_frame_ms','max_frame_ms','frames_over_33ms','frames_over_50ms'}
     if not required.issubset(rows.fieldnames or []):
         raise ValueError('missing benchmark columns')
+    if len(set(rows.fieldnames)) != len(rows.fieldnames) or any(not name.strip() for name in rows.fieldnames):
+        raise ValueError('duplicate or empty benchmark column')
     seconds=weighted=maximum=0.0
     frames=slow33=slow50=windows=0
     for row in rows:
+        if None in row or None in row.values():
+            raise ValueError('benchmark row width differs from header')
         windows+=1
         if windows>10000: raise ValueError('too many windows')
         try:
@@ -21,13 +25,19 @@ def summarize_fps_csv(stream):
             raise ValueError('invalid benchmark window')
         seconds+=t
         frames+=n
-        weighted+=avg*n
+        try:
+            weighted+=avg*n
+        except OverflowError as exc:
+            raise ValueError('benchmark frame count out of range') from exc
         maximum=max(maximum,peak)
         slow33+=a
         slow50+=b
     if not frames or not math.isfinite(seconds) or not math.isfinite(weighted):
         raise ValueError('empty or invalid benchmark')
-    return dict(windows=windows,frames=frames,elapsed_s=seconds,average_fps=frames/seconds,
+    fps=frames/seconds
+    if not math.isfinite(fps):
+        raise ValueError('nonfinite benchmark FPS')
+    return dict(windows=windows,frames=frames,elapsed_s=seconds,average_fps=fps,
                 average_frame_ms=weighted/frames,max_frame_ms=maximum,
                 frames_over_33ms=slow33,frames_over_50ms=slow50,
                 one_percent_low_fps=None,status='NOT_VERIFIED',promotion_authorized=False)

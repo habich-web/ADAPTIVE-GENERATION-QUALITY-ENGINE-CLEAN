@@ -16,3 +16,25 @@ class FPSRuntimeTests(unittest.TestCase):
         for data in ('','5,10,nan,40,0,0\n','5,10,20,40,2,3\n','0,10,20,40,0,0\n'):
             with self.subTest(data=data),self.assertRaises(ValueError):
                 summarize_fps_csv(io.StringIO(HEADER+data))
+
+    def test_ambiguous_columns_and_ragged_windows(self):
+        for data in (
+            HEADER.strip()+',frames\n5,10,20,40,2,1,20\n',
+            HEADER.strip()+',\n5,10,20,40,2,1,20\n',
+            HEADER+'5,10,20,40,2,1,20\n',
+            HEADER.strip()+',extra\n5,10,20,40,2,1\n',
+        ):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                summarize_fps_csv(io.StringIO(data))
+
+    def test_nonfinite_derived_values(self):
+        for row in ('1e-320,10,20,40,2,1\n','5,'+'9'*400+',20,40,2,1\n'):
+            with self.subTest(row=row), self.assertRaises(ValueError):
+                summarize_fps_csv(io.StringIO(HEADER+row))
+
+    def test_extra_named_renderer_columns_remain_supported(self):
+        data=HEADER.strip()+',average_gl_submissions\n5,300,16,40,2,0,5100\n'
+        result=summarize_fps_csv(io.StringIO(data))
+        self.assertEqual(result['average_fps'],60)
+        self.assertEqual(result['status'],'NOT_VERIFIED')
+        self.assertFalse(result['promotion_authorized'])
