@@ -14,7 +14,7 @@ def run(root, seeds=(1,42,12345)):
     if subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()!=REV or subprocess.check_output(['git','status','--porcelain'],cwd=root,text=True).strip():
         raise ValueError('clean pinned Platform checkout required')
     results=[]
-    for seed in seeds
+    for seed in seeds:
         raw=subprocess.check_output(['node','-e',
             "const {generate}=require('./generator.js'); const {strategyEvidence}=require('./tools/agqe_transfer_evidence.cjs'); console.log(JSON.stringify(strategyEvidence(generate(Number(process.argv[1])),process.argv[2])));",
             str(seed),REV],cwd=root,text=True,timeout=60)
