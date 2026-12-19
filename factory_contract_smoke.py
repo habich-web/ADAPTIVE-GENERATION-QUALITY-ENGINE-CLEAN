@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from partial_evidence import assess_partial
 
-FPS_REV='1193abd8a54e4b97e59ab036102b16ad12865671'
+FPS_REV='d9a3a762f853b337ccde060f3a1a34d4a7337a82'
 PLATFORM_REV='0f23a1a48503a8d2259baf463e0bf8337683ca60'
 
 def run(fps,platform):

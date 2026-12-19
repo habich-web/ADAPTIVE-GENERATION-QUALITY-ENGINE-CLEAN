@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: habich-web/RETRO-FPS-FACTORY
-          ref: 1193abd8a54e4b97e59ab036102b16ad12865671
+          ref: d9a3a762f853b337ccde060f3a1a34d4a7337a82
           path: factory-checkouts/fps
           persist-credentials: false
       - uses: actions/checkout@v4
