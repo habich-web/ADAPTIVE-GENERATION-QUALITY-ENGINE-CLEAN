@@ -30,4 +30,8 @@ def compare_reports(before, after):
                        'completed_after':sum(int(case['completed']) for case in b.values()),
                        'frames_delta':sum(v['frames_delta'] for v in changes.values()),
                        'deaths_delta':sum(v['deaths_delta'] for v in changes.values())},
+            'metric_trends':{metric:{'increased':[k for k,v in changes.items() if v[metric]>0],
+                                      'decreased':[k for k,v in changes.items() if v[metric]<0]}
+                             for metric in ('frames_delta','deaths_delta')},
             'changes':changes}
+
