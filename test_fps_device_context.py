@@ -1,0 +1,57 @@
+import unittest
+from fps_device_context import parse_fps_device_context, bind_fps_evidence
+
+SAMPLE = """FPS_BENCHMARK_DEVICE: vendor=NVIDIA Corporation | renderer=GeForce RTX 3060 Ti/PCIe/SSE2 | gl_version=4.6.0
+FPS_BENCHMARK_CONTEXT: mode=cathedral-sweep seed=18484 level_seed=42 room=71 position=(12.5,8.25) yaw_rad=1.570796 pitch_rad=0.0 fov_rad=1.047197 drawable=1920x1080 size_known=1 swap_interval=0 swap_known=1
+"""
+
+class FPSDeviceContextTests(unittest.TestCase):
+    def test_extracts_only_explicit_device_and_display_values(self):
+        result = parse_fps_device_context(SAMPLE)
+        ctx = result["context"]
+        self.assertIn("GeForce RTX 3060 Ti", ctx["hardware"])
+        self.assertEqual(ctx["resolution"], "1920x1080")
+        self.assertEqual(ctx["vsync"], "swap_interval=0")
+        self.assertIn("run_seed=18484;level_seed=42", ctx["seed"])
+        self.assertIn("room=71", ctx["scene"])
+        self.assertFalse(result["producer_authenticated"])
+        self.assertEqual(result["status"], "NOT_VERIFIED")
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_missing_unknown_and_duplicate_records_fail_closed(self):
+        variants = [
+            SAMPLE.replace("vendor=NVIDIA Corporation", "vendor=unknown"),
+            SAMPLE.replace("size_known=1", "size_known=0"),
+            SAMPLE.replace("swap_known=1", "swap_known=0"),
+            SAMPLE.replace("drawable=1920x1080", "drawable=0x1080"),
+            SAMPLE + "FPS_BENCHMARK_DEVICE: vendor=NVIDIA | renderer=GPU | gl_version=4.6\n",
+            SAMPLE.replace("room=71", "room=999999999999999999999"),
+        ]
+        for value in variants:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_fps_device_context(value)
+
+    def test_non_finite_or_invalid_camera_values_fail(self):
+        for value in (SAMPLE.replace("yaw_rad=1.570796", "yaw_rad=nan"),
+                      SAMPLE.replace("fov_rad=1.047197", "fov_rad=0"),
+                      SAMPLE.replace("position=(12.5,8.25)", "position=(nan,8.25)")):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_fps_device_context(value)
+
+    def test_binding_does_not_authenticate_caller_supplied_hashes(self):
+        parsed = parse_fps_device_context(SAMPLE)
+        bound = bind_fps_evidence(parsed, revision="a" * 40, run_id=123,
+                                  csv_sha256="b" * 64, evidence_sha256="c" * 64)
+        self.assertEqual(bound["provenance"]["run_id"], 123)
+        self.assertFalse(bound["provenance"]["producer_authenticated"])
+        self.assertEqual(bound["status"], "NOT_VERIFIED")
+        self.assertFalse(bound["promotion_authorized"])
+
+    def test_invalid_provenance_fails(self):
+        parsed = parse_fps_device_context(SAMPLE)
+        with self.assertRaises(ValueError):
+            bind_fps_evidence(parsed, revision="main", run_id=1,
+                              csv_sha256="b" * 64, evidence_sha256="c" * 64)
+
+if __name__ == "__main__":
+    unittest.main()
