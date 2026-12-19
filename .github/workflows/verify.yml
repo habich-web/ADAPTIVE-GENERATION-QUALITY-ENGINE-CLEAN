@@ -25,3 +25,33 @@ jobs:
         run: |
           python -c "import PIL; assert PIL.__version__ == '12.3.0'"
           PYTHONDONTWRITEBYTECODE=1 python -W default -m unittest discover
+
+  factory-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: habich-web/RETRO-FPS-FACTORY
+          ref: d9a3a762f853b337ccde060f3a1a34d4a7337a82
+          path: factory-checkouts/fps
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: habich-web/RETRO-PLATFORM-FACTORY
+          ref: 0f23a1a48503a8d2259baf463e0bf8337683ca60
+          path: factory-checkouts/platform
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate generated factory snapshots
+        run: |
+          python -m pip install --only-binary=:all: Pillow==12.3.0
+          python -B factory_contract_smoke.py factory-checkouts/fps factory-checkouts/platform
