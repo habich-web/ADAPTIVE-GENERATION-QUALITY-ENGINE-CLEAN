@@ -91,3 +91,10 @@ class EvidenceComparisonTests(unittest.TestCase):
         self.assertEqual(result['completed_cohort'],{'stages':['second'],
                          'frames_delta':5,'deaths_delta':1})
         self.assertFalse(result['promotion_authorized'])
+
+    def test_empty_completed_cohort_is_not_reported_as_zero_change(self):
+        before,after=report(False),report(False)
+        result=compare_reports(before,after)
+        self.assertEqual(result['completed_cohort'],{'stages':[], 'comparable':False,
+                         'frames_delta':None,'deaths_delta':None})
+        self.assertFalse(result['promotion_authorized'])
