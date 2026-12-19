@@ -39,3 +39,22 @@ release; `validation=PASS` means the archive's records are consistent, while
 digest from being mistaken for provenance or full campaign certification.
 
 No open-source license is granted in this repository.
+
+## FPS Factory device-context adapter
+
+`fps_device_context.py` parses the explicit OpenGL vendor/renderer/version,
+drawable pixel size, swap interval, camera/room, FOV and both reported seeds
+from a Retro FPS Factory benchmark context record. Unknown device values,
+unverified drawable/swap values, duplicate records, invalid numbers and
+unsupported resolutions fail closed.
+
+`parse_fps_device_context(text)` returns a comparison context compatible with
+`fps_runtime_comparison.py`. `bind_fps_evidence(...)` can attach a source
+revision, workflow run ID, CSV SHA-256 and evidence ZIP SHA-256. These values
+are caller-supplied identity only: they do not authenticate the producer.
+The result remains `status=NOT_VERIFIED` and
+`promotion_authorized=false` until a separately trusted CI record verifies
+the artifact-to-run relationship and all benchmark comparison requirements.
+
+The adapter does not execute a game, extract archives, change runtime settings,
+or promote a build. Tests use synthetic records only.
