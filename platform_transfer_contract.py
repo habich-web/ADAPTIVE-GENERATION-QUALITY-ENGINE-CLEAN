@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from platform_transfer_ingest import assess_transfers
 
-REV='3d02dcdcab304fe1cdb0de80dee9a0ac6cdf361d'
+REV='a0f1d90b7f00c2df8b49fc5a9d5fd50c45d4062c'
 def run(root):
     root=Path(root).resolve()
     if subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()!=REV or subprocess.check_output(['git','status','--porcelain'],cwd=root,text=True).strip():
