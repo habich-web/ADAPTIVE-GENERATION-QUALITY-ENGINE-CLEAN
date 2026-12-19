@@ -98,3 +98,13 @@ class EvidenceComparisonTests(unittest.TestCase):
         self.assertEqual(result['completed_cohort'],{'stages':[], 'comparable':False,
                          'frames_delta':None,'deaths_delta':None})
         self.assertFalse(result['promotion_authorized'])
+
+    def test_non_mapping_reports_fail_with_value_error(self):
+        for malformed in (None, [], 'report', 7):
+            for position in ('before','after'):
+                before,after=report(),report()
+                if position=='before': before=malformed
+                else: after=malformed
+                with self.subTest(value=malformed,position=position):
+                    with self.assertRaisesRegex(ValueError,'reports must be mappings'):
+                        compare_reports(before,after)
