@@ -11,6 +11,7 @@ def assess_sky_routes(raw):
         raise ValueError('missing recovery attempts')
     seen=set()
     reached=0
+    unresolved=[]
     for a in recoveries:
         if not isinstance(a,dict) or any(type(a.get(k)) is not int for k in ('from','to','viaSky','frames')):
             raise ValueError('invalid recovery')
@@ -19,5 +20,6 @@ def assess_sky_routes(raw):
             raise ValueError('inconsistent recovery')
         seen.add(key)
         reached+=int(a['reached'])
+        if not a['reached']: unresolved.append(dict(a))
     return dict(direct=direct,alternate_attempted=len(recoveries),alternate_reached=reached,
-                candidate_routes=direct['landed']+reached,status='NOT_VERIFIED',promotion_authorized=False)
+                candidate_routes=direct['landed']+reached,unresolved_recoveries=unresolved,status='NOT_VERIFIED',promotion_authorized=False)
