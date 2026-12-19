@@ -10,14 +10,14 @@ def run(root):
     if subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()!=REV or subprocess.check_output(['git','status','--porcelain'],cwd=root,text=True).strip():
         raise ValueError('clean pinned checkout required')
     results=[]
-    for seed in range(1,33):
+    for seed in range(1,257):
         raw=subprocess.check_output(['node','-e',"const {generate}=require('./generator.js'); const {chainedEvidence}=require('./tools/agqe_transfer_evidence.cjs'); console.log(JSON.stringify(chainedEvidence(generate(Number(process.argv[1])),process.argv[2])));",str(seed),REV],cwd=root,text=True,timeout=60)
         result=assess_chained(json.loads(raw))
         if result['seed']!=seed or result['revision']!=REV: raise ValueError('identity mismatch')
         results.append(result)
     summary=dict(levels=len(results),completed=sum(r['completed'] for r in results),steps=sum(r['chained_steps'] for r in results),unresolved=[r['seed'] for r in results if not r['completed']],status='NOT_VERIFIED',promotion_authorized=False)
     print(json.dumps(summary,sort_keys=True))
-    if summary['completed']!=32: raise ValueError('chained coverage regression')
+    if summary['completed']!=256: raise ValueError('chained coverage regression')
     return summary
 if __name__=='__main__':
     run(sys.argv[1])
