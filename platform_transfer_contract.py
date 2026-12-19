@@ -3,9 +3,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from platform_strategy_ingest import assess_strategies
+from platform_witness_ingest import assess_witnesses
 
-REV='ab3f256e276b4d7888a48a47a5c8f92649a537b9'
+REV='c1e4604c5a8260efe6d1a5f1f9dd1ce041e536c5'
 def run(root, seeds=(1,42,12345)):
     seeds=tuple(seeds)
     if not 1<=len(seeds)<=256 or any(type(s) is not int or not 0<=s<=2**32-1 for s in seeds) or len(set(seeds))!=len(seeds):
@@ -16,9 +16,9 @@ def run(root, seeds=(1,42,12345)):
     results=[]
     for seed in seeds:
         raw=subprocess.check_output(['node','-e',
-            "const {generate}=require('./generator.js'); const {strategyEvidence}=require('./tools/agqe_transfer_evidence.cjs'); console.log(JSON.stringify(strategyEvidence(generate(Number(process.argv[1])),process.argv[2])));",
+            "const {generate}=require('./generator.js'); const {continuousEvidence}=require('./tools/agqe_transfer_evidence.cjs'); console.log(JSON.stringify(continuousEvidence(generate(Number(process.argv[1])),process.argv[2])));",
             str(seed),REV],cwd=root,text=True,timeout=60)
-        result=assess_strategies(json.loads(raw))
+        result=assess_witnesses(json.loads(raw))
         if result['direct']['seed']!=seed or result['direct']['revision']!=REV:
             raise ValueError('transfer identity mismatch')
         results.append(result)
