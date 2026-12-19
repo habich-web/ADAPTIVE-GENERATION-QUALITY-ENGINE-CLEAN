@@ -11,6 +11,8 @@ def compare_reports(before, after):
     changes={}
     for key in sorted(a):
         x,y=a[key],b[key]
+        if not isinstance(x,dict) or not isinstance(y,dict):
+            raise ValueError('stage entries must be mappings')
         for case in (x,y):
             if type(case.get('completed')) is not bool:
                 raise ValueError('completion must be boolean')
