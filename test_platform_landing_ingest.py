@@ -6,11 +6,11 @@ def evidence(surface):
 
 class LandingIngestTests(unittest.TestCase):
     def test_interception(self):
-        for kind in ('static','moving'):
+        for kind in ('static','moving','sky'):
             surface=dict(kind=kind,index=2)
             self.assertEqual(assess_transfers(evidence(surface))['failed'][0]['landingSurface'],surface)
     def test_invalid(self):
-        for surface in (None,dict(kind='target'),dict(kind='moving',index=-1),dict(kind='static',index=True)):
+        for surface in (None,dict(kind='target'),dict(kind='moving',index=-1),dict(kind='static',index=True),dict(kind='sky',index=-1)):
             with self.assertRaises(ValueError): assess_transfers(evidence(surface))
     def test_legacy(self):
         raw=evidence(None)
