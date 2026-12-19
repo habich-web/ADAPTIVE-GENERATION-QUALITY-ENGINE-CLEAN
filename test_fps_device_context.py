@@ -86,6 +86,30 @@ class FPSDeviceContextTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_benchmarks(baseline, candidate, context, changed)
 
+    def test_duplicate_context_fields_fail_closed(self):
+        variants = [
+            SAMPLE.replace("seed=18484", "seed=18484 seed=18484"),
+            SAMPLE.replace("swap_interval=0", "swap_interval=0 swap_interval=1"),
+            SAMPLE.replace("drawable=1920x1080", "drawable=1920x1080 drawable=1280x720"),
+        ]
+        for value in variants:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_fps_device_context(value)
+
+    def test_binding_rejects_boolean_and_nonpositive_run_ids(self):
+        parsed = parse_fps_device_context(SAMPLE)
+        for run_id in (True, False, 0, -1):
+            with self.subTest(run_id=run_id), self.assertRaises(ValueError):
+                bind_fps_evidence(parsed, revision="a" * 40, run_id=run_id,
+                                  csv_sha256="b" * 64, evidence_sha256="c" * 64)
+
+    def test_binding_rejects_malformed_digests(self):
+        parsed = parse_fps_device_context(SAMPLE)
+        for digest in ("", "not-a-digest", "g" * 64, "a" * 63):
+            with self.subTest(digest=digest), self.assertRaises(ValueError):
+                bind_fps_evidence(parsed, revision="a" * 40, run_id=123,
+                                  csv_sha256=digest, evidence_sha256="c" * 64)
+
     def test_invalid_provenance_fails(self):
         parsed = parse_fps_device_context(SAMPLE)
         with self.assertRaises(ValueError):
