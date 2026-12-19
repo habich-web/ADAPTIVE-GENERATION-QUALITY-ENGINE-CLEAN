@@ -6,12 +6,15 @@ from pathlib import Path
 from platform_strategy_ingest import assess_strategies
 
 REV='ab3f256e276b4d7888a48a47a5c8f92649a537b9'
-def run(root):
+def run(root, seeds=(1,42,12345)):
+    seeds=tuple(seeds)
+    if not 1<=len(seeds)<=256 or any(type(s) is not int or not 0<=s<=2**32-1 for s in seeds) or len(set(seeds))!=len(seeds):
+        raise ValueError('invalid seed batch')
     root=Path(root).resolve()
     if subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()!=REV or subprocess.check_output(['git','status','--porcelain'],cwd=root,text=True).strip():
         raise ValueError('clean pinned Platform checkout required')
     results=[]
-    for seed in (1,42,12345):
+    for seed in seeds
         raw=subprocess.check_output(['node','-e',
             "const {generate}=require('./generator.js'); const {strategyEvidence}=require('./tools/agqe_transfer_evidence.cjs'); console.log(JSON.stringify(strategyEvidence(generate(Number(process.argv[1])),process.argv[2])));",
             str(seed),REV],cwd=root,text=True,timeout=60)

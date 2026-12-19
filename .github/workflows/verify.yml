@@ -75,3 +75,5 @@ jobs:
           python -B factory_contract_smoke.py factory-checkouts/fps factory-checkouts/platform
           python -B paired_contract.py factory-checkouts/fps factory-checkouts/fps-candidate factory-checkouts/platform-baseline factory-checkouts/platform
           python -B platform_transfer_contract.py factory-checkouts/platform-transfer
+
+          python -B platform_strategy_batch.py factory-checkouts/platform-transfer
