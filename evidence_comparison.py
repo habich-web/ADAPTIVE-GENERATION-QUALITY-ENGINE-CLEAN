@@ -14,6 +14,9 @@ def compare_reports(before, after):
                 raise ValueError('completion must be boolean')
             if any(type(case.get(k)) is not int or case[k]<0 for k in ('frames','deaths')):
                 raise ValueError('metrics must be nonnegative integers')
+        if any(k not in case or case[k] is None for case in (x,y)
+               for k in ('identity','profile','policy')):
+            raise ValueError('missing stage configuration')
         if any(x[k]!=y[k] for k in ('identity','profile','policy')):
             raise ValueError('incompatible stage configuration')
         changes[key]={'completion_delta':int(y['completed'])-int(x['completed']),

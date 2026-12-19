@@ -47,3 +47,14 @@ class EvidenceComparisonTests(unittest.TestCase):
         self.assertEqual(result['regressions'],['stage'])
         self.assertEqual(result['improvements'],['second'])
         self.assertFalse(result['promotion_authorized'])
+
+    def test_missing_stage_configuration(self):
+        for key in ('identity','profile','policy'):
+            for missing in (True,False):
+                other=report()
+                if missing:
+                    del other['cases']['stage'][key]
+                else:
+                    other['cases']['stage'][key]=None
+                with self.assertRaisesRegex(ValueError,'missing stage configuration'):
+                    compare_reports(report(),other)
