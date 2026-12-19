@@ -87,6 +87,13 @@ def parse_fps_device_context(text):
     if not (0 < fov < math.pi):
         raise ValueError("field of view is outside supported range")
     hardware = f"{vendor} | {renderer} | OpenGL {gl_version}"
+    renderer_lower = renderer.casefold()
+    software_renderer_markers = ("gdi generic", "llvmpipe", "softpipe", "swiftshader")
+    renderer_classification = (
+        "software_candidate"
+        if any(marker in renderer_lower for marker in software_renderer_markers)
+        else "unclassified"
+    )
     scene = (f"mode={mode};room={room};position={x:.9g},{y:.9g};"
              f"yaw_rad={yaw:.9g};pitch_rad={pitch:.9g}")
     settings = f"fov_rad={fov:.9g}"
@@ -103,6 +110,8 @@ def parse_fps_device_context(text):
     return {
         "context": comparison_context,
         "device": {"vendor": vendor, "renderer": renderer, "gl_version": gl_version},
+        "renderer_classification": renderer_classification,
+        "hardware_acceleration_verified": False,
         "display": {"width": width, "height": height, "swap_interval": swap},
         "producer_authenticated": False,
         "status": "NOT_VERIFIED",

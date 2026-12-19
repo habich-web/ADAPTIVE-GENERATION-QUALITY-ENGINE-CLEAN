@@ -48,6 +48,13 @@ from a Retro FPS Factory benchmark context record. Unknown device values,
 unverified drawable/swap values, duplicate records, invalid numbers and
 unsupported resolutions fail closed.
 
+Known software-renderer signatures such as `GDI Generic`, `llvmpipe`,
+`softpipe` and `SwiftShader` are flagged as
+`renderer_classification=software_candidate`. Other renderer names remain
+`unclassified`; they are never assumed to prove hardware acceleration.
+`hardware_acceleration_verified` remains false because the text record alone
+cannot attest the active GPU path. All results remain fail-closed.
+
 `parse_fps_device_context(text)` returns a comparison context compatible with
 `fps_runtime_comparison.py`. `bind_fps_evidence(...)` can attach a source
 revision, workflow run ID, CSV SHA-256 and evidence ZIP SHA-256. These values

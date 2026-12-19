@@ -20,6 +20,22 @@ class FPSDeviceContextTests(unittest.TestCase):
         self.assertEqual(result["status"], "NOT_VERIFIED")
         self.assertFalse(result["promotion_authorized"])
 
+    def test_gdi_generic_is_flagged_as_software_renderer_candidate(self):
+        software_sample = SAMPLE.replace(
+            "renderer=GeForce RTX 3060 Ti/PCIe/SSE2",
+            "renderer=GDI Generic",
+        ).replace("vendor=NVIDIA Corporation", "vendor=Microsoft Corporation")
+        result = parse_fps_device_context(software_sample)
+        self.assertEqual(result["renderer_classification"], "software_candidate")
+        self.assertFalse(result["hardware_acceleration_verified"])
+        self.assertEqual(result["status"], "NOT_VERIFIED")
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_unrecognized_renderer_is_not_claimed_as_hardware_verified(self):
+        result = parse_fps_device_context(SAMPLE)
+        self.assertEqual(result["renderer_classification"], "unclassified")
+        self.assertFalse(result["hardware_acceleration_verified"])
+
     def test_missing_unknown_and_duplicate_records_fail_closed(self):
         variants = [
             SAMPLE.replace("vendor=NVIDIA Corporation", "vendor=unknown"),
