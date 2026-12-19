@@ -37,4 +37,17 @@ def assess_partial(raw):
         count=raw['moving_platform_count']
         if type(count) is not int or count<0: raise ValueError('invalid moving platform count')
         metrics={'static_platform_count':len(ids),'moving_platform_count':count}
+        if 'moving_platforms' in raw:
+            from moving_motion import motion_bounds
+            moving=raw['moving_platforms']
+            if not isinstance(moving,list) or len(moving)!=count or count>256:
+                raise ValueError('invalid moving platform list')
+            bounds=[]
+            for platform in moving:
+                i=platform['id']
+                if not isinstance(i,str) or not i or i in ids:
+                    raise ValueError('duplicate or invalid moving platform id')
+                ids.add(i)
+                bounds.append(dict(id=i,**motion_bounds(platform)))
+            metrics['moving_motion_bounds']=bounds
     return dict(factory=raw['factory'],revision=raw['revision'],seed=raw['seed'],status='NOT_VERIFIED',promotion_authorized=False,metrics=metrics)

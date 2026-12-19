@@ -17,3 +17,13 @@ class PartialEvidenceTests(unittest.TestCase):
         self.assertEqual(assess_partial(r)['metrics']['moving_platform_count'],2)
         r['geometry']['gravity']=0
         with self.assertRaises(ValueError): assess_partial(r)
+    def test_motion_integration(self):
+        r=self.fixture()
+        r.update(factory='platform',moving_platform_count=1,geometry=dict(platforms=[dict(id=i,left=x,right=x+2,y=0,moving=False) for i,x in [('a',0),('b',4)]],start='a',goal='b',gravity=1,jump_speed=2,horizontal_speed=3),moving_platforms=[dict(id='m',moving=True,origin_left=10,range=2,phase=0,speed=.1,left=10,right=13,y=1)])
+        result=assess_partial(r)
+        self.assertEqual(result['metrics']['moving_motion_bounds'],[dict(id='m',left=8,right=15,y=1)])
+        self.assertFalse(result['promotion_authorized'])
+        r['moving_platforms'][0]['left']=9
+        with self.assertRaises(ValueError): assess_partial(r)
+        r['moving_platforms']=[]
+        with self.assertRaises(ValueError): assess_partial(r)
