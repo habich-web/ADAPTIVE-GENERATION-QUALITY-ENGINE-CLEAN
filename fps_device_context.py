@@ -67,7 +67,7 @@ def parse_fps_device_context(text):
     seed = _int(fields["seed"], "seed")
     level_seed = _int(fields["level_seed"], "level seed")
     room = _int(fields["room"], "room")
-    if not (0 <= seed <= 0xFFFFFFFF and 0 <= level_seed <= 0xFFFFFFFF and room >= 0):
+    if not (0 <= seed <= 0xFFFFFFFF and 0 <= level_seed <= 0xFFFFFFFF and 0 <= room <= 1_000_000):
         raise ValueError("seed or room is outside supported range")
     width_height = re.fullmatch(r"(\d+)x(\d+)", fields["drawable"])
     if not width_height:
