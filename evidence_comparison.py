@@ -1,5 +1,7 @@
 """Compare validated stage reports without granting release authorization."""
 def compare_reports(before, after):
+    if not isinstance(before,dict) or not isinstance(after,dict):
+        raise ValueError('reports must be mappings')
     for report in (before, after):
         if report.get('validation') != 'PASS' or report.get('expected_coverage_checked') is not True:
             raise ValueError('validated explicit coverage required')
