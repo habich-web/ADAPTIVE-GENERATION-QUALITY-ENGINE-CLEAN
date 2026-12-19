@@ -22,4 +22,4 @@ def summarize(results):
 if __name__=='__main__':
     import sys,json
     if len(sys.argv)!=2: raise SystemExit('usage: platform_strategy_batch.py PLATFORM_CHECKOUT')
-    print(json.dumps(summarize(run(sys.argv[1],range(1,33))),sort_keys=True,allow_nan=False))
+    print(json.dumps(summarize(run(sys.argv[1],range(1,257))),sort_keys=True,allow_nan=False))
