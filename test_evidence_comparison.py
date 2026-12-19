@@ -26,3 +26,13 @@ class EvidenceComparisonTests(unittest.TestCase):
         other['cases']={}
         with self.assertRaises(ValueError):
             compare_reports(report(),other)
+
+    def test_invalid_metrics(self):
+        for key, value in (('completed', 'false'), ('completed', 1),
+                           ('frames', -1), ('frames', True),
+                           ('deaths', 1.5), ('deaths', None)):
+            with self.subTest(key=key, value=value):
+                other=report()
+                other['cases']['stage'][key]=value
+                with self.assertRaises(ValueError):
+                    compare_reports(report(),other)
