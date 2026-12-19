@@ -36,3 +36,14 @@ class EvidenceComparisonTests(unittest.TestCase):
                 other['cases']['stage'][key]=value
                 with self.assertRaises(ValueError):
                     compare_reports(report(),other)
+
+    def test_summary_aggregates_matched_stages(self):
+        before,after=report(),report(False)
+        before['cases']['second']=dict(before['cases']['stage'], completed=False)
+        after['cases']['second']=dict(after['cases']['stage'], completed=True, frames=120, deaths=2)
+        result=compare_reports(before,after)
+        self.assertEqual(result['summary'], {'stages':2,'completed_before':1,
+            'completed_after':1,'frames_delta':20,'deaths_delta':2})
+        self.assertEqual(result['regressions'],['stage'])
+        self.assertEqual(result['improvements'],['second'])
+        self.assertFalse(result['promotion_authorized'])
