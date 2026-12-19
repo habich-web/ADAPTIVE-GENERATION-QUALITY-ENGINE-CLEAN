@@ -21,3 +21,10 @@ class SkyRouteTests(unittest.TestCase):
         raw=sample()
         raw['recoveries']=[]
         with self.assertRaises(ValueError): assess_sky_routes(raw)
+
+    def test_unresolved_details(self):
+        raw=sample()
+        raw['recoveries'][0].update(reached=False,reason='Landed on another surface')
+        report=assess_sky_routes(raw)
+        self.assertEqual(report['candidate_routes'],0)
+        self.assertEqual(report['unresolved_recoveries'],raw['recoveries'])
