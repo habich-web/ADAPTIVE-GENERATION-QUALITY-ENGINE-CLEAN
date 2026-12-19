@@ -67,3 +67,17 @@ class EvidenceComparisonTests(unittest.TestCase):
         for metric in ('frames_delta','deaths_delta'):
             self.assertEqual(result['metric_trends'][metric],{'increased':['stage'],'decreased':[]})
         self.assertFalse(result['promotion_authorized'])
+
+    def test_offsetting_trends_and_unchanged_stage(self):
+        before,after=report(),report()
+        for name in ('stage','second','unchanged'):
+            before['cases'][name]=dict(before['cases']['stage'],frames=100,deaths=2)
+            after['cases'][name]=dict(before['cases'][name])
+        after['cases']['stage'].update(frames=110,deaths=3)
+        after['cases']['second'].update(frames=90,deaths=1)
+        result=compare_reports(before,after)
+        for metric in ('frames_delta','deaths_delta'):
+            self.assertEqual(result['summary'][metric],0)
+            self.assertEqual(result['metric_trends'][metric],
+                             {'increased':['stage'],'decreased':['second']})
+        self.assertFalse(result['promotion_authorized'])
