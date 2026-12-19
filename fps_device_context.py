@@ -56,10 +56,10 @@ def parse_fps_device_context(text):
     fields = {}
     for key in ("mode", "seed", "level_seed", "room", "yaw_rad", "pitch_rad",
                 "fov_rad", "drawable", "size_known", "swap_interval", "swap_known"):
-        match = re.search(rf"(?:^|\s){key}=([^\s]+)", context)
-        if not match or key in fields:
+        matches = re.findall(rf"(?:^|\s){re.escape(key)}=([^\s]+)", context)
+        if len(matches) != 1:
             raise ValueError(f"missing or duplicate {key}")
-        fields[key] = match.group(1)
+        fields[key] = matches[0]
     pos = re.search(r"(?:^|\s)position=\(([^,]+),([^\)]+)\)", context)
     if not pos:
         raise ValueError("missing camera position")
