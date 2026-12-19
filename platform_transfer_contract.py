@@ -3,9 +3,9 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from platform_sky_routes import assess_sky_routes
+from platform_strategy_ingest import assess_strategies
 
-REV='174476975c20bf5a0bd2242ad8d9f0804d7d6753'
+REV='ab3f256e276b4d7888a48a47a5c8f92649a537b9'
 def run(root):
     root=Path(root).resolve()
     if subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()!=REV or subprocess.check_output(['git','status','--porcelain'],cwd=root,text=True).strip():
@@ -13,9 +13,9 @@ def run(root):
     results=[]
     for seed in (1,42,12345):
         raw=subprocess.check_output(['node','-e',
-            "const {generate}=require('./generator.js'); const {skyRouteEvidence}=require('./tools/agqe_transfer_evidence.cjs'); console.log(JSON.stringify(skyRouteEvidence(generate(Number(process.argv[1])),process.argv[2])));",
+            "const {generate}=require('./generator.js'); const {strategyEvidence}=require('./tools/agqe_transfer_evidence.cjs'); console.log(JSON.stringify(strategyEvidence(generate(Number(process.argv[1])),process.argv[2])));",
             str(seed),REV],cwd=root,text=True,timeout=60)
-        result=assess_sky_routes(json.loads(raw))
+        result=assess_strategies(json.loads(raw))
         if result['direct']['seed']!=seed or result['direct']['revision']!=REV:
             raise ValueError('transfer identity mismatch')
         results.append(result)
