@@ -1,0 +1,20 @@
+"""Compare validated stage reports without granting release authorization."""
+def compare_reports(before, after):
+    for report in (before, after):
+        if report.get('validation') != 'PASS' or report.get('expected_coverage_checked') is not True:
+            raise ValueError('validated explicit coverage required')
+    a,b=before['cases'],after['cases']
+    if not a or set(a)!=set(b):
+        raise ValueError('identical nonempty stage coverage required')
+    changes={}
+    for key in sorted(a):
+        x,y=a[key],b[key]
+        if any(x[k]!=y[k] for k in ('identity','profile','policy')):
+            raise ValueError('incompatible stage configuration')
+        changes[key]={'completion_delta':int(y['completed'])-int(x['completed']),
+                      'frames_delta':y['frames']-x['frames'],
+                      'deaths_delta':y['deaths']-x['deaths']}
+    return {'status':'NOT_VERIFIED','promotion_authorized':False,
+            'regressions':[k for k,v in changes.items() if v['completion_delta']<0],
+            'improvements':[k for k,v in changes.items() if v['completion_delta']>0],
+            'changes':changes}
