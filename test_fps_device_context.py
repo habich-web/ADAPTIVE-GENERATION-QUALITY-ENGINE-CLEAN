@@ -1,4 +1,6 @@
 import unittest
+import io
+from fps_runtime_comparison import compare_benchmarks
 from fps_device_context import parse_fps_device_context, bind_fps_evidence
 
 SAMPLE = """FPS_BENCHMARK_DEVICE: vendor=NVIDIA Corporation | renderer=GeForce RTX 3060 Ti/PCIe/SSE2 | gl_version=4.6.0
@@ -46,6 +48,27 @@ class FPSDeviceContextTests(unittest.TestCase):
         self.assertFalse(bound["provenance"]["producer_authenticated"])
         self.assertEqual(bound["status"], "NOT_VERIFIED")
         self.assertFalse(bound["promotion_authorized"])
+
+    def test_parsed_context_is_accepted_by_runtime_comparator(self):
+        context = parse_fps_device_context(SAMPLE)["context"]
+        header = "elapsed_s,frames,average_frame_ms,max_frame_ms,frames_over_33ms,frames_over_50ms\n"
+        baseline = io.StringIO(header + "30,1800,16.6,42,12,2\n")
+        candidate = io.StringIO(header + "30,1890,15.8,39,9,1\n")
+        result = compare_benchmarks(baseline, candidate, context, dict(context))
+        self.assertAlmostEqual(result["fps_change_percent"], 5.0)
+        self.assertFalse(result["observed_fps_drop"])
+        self.assertEqual(result["status"], "NOT_VERIFIED")
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_device_mismatch_blocks_runtime_comparison(self):
+        context = parse_fps_device_context(SAMPLE)["context"]
+        changed = dict(context)
+        changed["hardware"] = "different GPU"
+        header = "elapsed_s,frames,average_frame_ms,max_frame_ms,frames_over_33ms,frames_over_50ms\n"
+        baseline = io.StringIO(header + "30,1800,16.6,42,12,2\n")
+        candidate = io.StringIO(header + "30,1800,16.6,42,12,2\n")
+        with self.assertRaises(ValueError):
+            compare_benchmarks(baseline, candidate, context, changed)
 
     def test_invalid_provenance_fails(self):
         parsed = parse_fps_device_context(SAMPLE)
