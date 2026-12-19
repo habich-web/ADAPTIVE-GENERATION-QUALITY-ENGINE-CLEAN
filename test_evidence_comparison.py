@@ -81,3 +81,13 @@ class EvidenceComparisonTests(unittest.TestCase):
             self.assertEqual(result['metric_trends'][metric],
                              {'increased':['stage'],'decreased':['second']})
         self.assertFalse(result['promotion_authorized'])
+
+    def test_completed_cohort_excludes_failed_attempts(self):
+        before,after=report(),report(False)
+        after['cases']['stage']['frames']=10
+        before['cases']['second']=dict(before['cases']['stage'])
+        after['cases']['second']=dict(before['cases']['second'],frames=105,deaths=1)
+        result=compare_reports(before,after)
+        self.assertEqual(result['completed_cohort'],{'stages':['second'],
+                         'frames_delta':5,'deaths_delta':1})
+        self.assertFalse(result['promotion_authorized'])
