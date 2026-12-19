@@ -20,4 +20,22 @@ binaries. Optional local runner adapters execute explicitly selected programs:
 use only trusted executables. Reports do not establish device performance or
 playthrough quality beyond the scope of the supplied evidence.
 
+## Browser playtester evidence
+
+The read-only importer validates an unextracted Platform Factory
+`platform-factory-browser-visual-evidence` ZIP against its supplied SHA-256,
+standalone stage JSON, summary and attempt CSV. Supply the revision, run ID and
+expected case list from a separately trusted CI record (do not derive the
+expected coverage solely from the archive itself).
+
+```sh
+python platform_playtester_ingest.py evidence.zip --sha256 <digest> --revision <commit> --run-id <run-id> --expected-case forest-42-skybound
+```
+
+Repeat `--expected-case` for every expected stage. Omitting that flag reports
+observed coverage only. The command never extracts files or authorizes a
+release; `validation=PASS` means the archive's records are consistent, while
+`status=NOT_VERIFIED` and `producer_authenticated=false` prevent a caller-supplied
+digest from being mistaken for provenance or full campaign certification.
+
 No open-source license is granted in this repository.
