@@ -47,3 +47,12 @@ class EvidenceComparisonTests(unittest.TestCase):
         self.assertEqual(result['regressions'],['stage'])
         self.assertEqual(result['improvements'],['second'])
         self.assertFalse(result['promotion_authorized'])
+
+    def test_metric_trends_preserve_direction(self):
+        before,after=report(),report()
+        after['cases']['stage']['frames']=before['cases']['stage']['frames']+5
+        after['cases']['stage']['deaths']=before['cases']['stage']['deaths']+1
+        result=compare_reports(before,after)
+        for metric in ('frames_delta','deaths_delta'):
+            self.assertEqual(result['metric_trends'][metric],{'increased':['stage'],'decreased':[]})
+        self.assertFalse(result['promotion_authorized'])
