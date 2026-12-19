@@ -19,6 +19,16 @@ def assess_transfers(raw):
             not 1<=a['frames']<=600 or not isinstance(a.get('reason'),str) or
             a['landed']!=(a['reason']=='Landed on target')):
             raise ValueError('invalid transfer result')
+        if 'landingSurface' in a:
+            surface=a['landingSurface']
+            landed_reason=a['reason'] in ('Landed on target','Landed on another surface')
+            if surface is None:
+                if landed_reason: raise ValueError('missing landing surface')
+            else:
+                if not isinstance(surface,dict) or not landed_reason or surface.get('kind') not in ('target','static','moving','other') or a['landed']!=(surface['kind']=='target'):
+                    raise ValueError('invalid landing surface')
+                if surface['kind'] in ('static','moving') and (type(surface.get('index')) is not int or surface['index']<0):
+                    raise ValueError('invalid landing index')
         frames+=a['frames']
         if not a['landed']: failures.append(dict(a))
     return dict(factory='platform',revision=raw['revision'],seed=raw['seed'],profile=raw['profile'],
