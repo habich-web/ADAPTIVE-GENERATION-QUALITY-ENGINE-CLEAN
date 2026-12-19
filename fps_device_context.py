@@ -3,15 +3,14 @@
 This adapter validates reported values but does not authenticate their producer.
 A digest supplied by the same caller is useful for identity, not proof of origin.
 """
-import hashlib
 import math
 import re
 
 _DEVICE = re.compile(
-    r"^FPS_BENCHMARK_DEVICE:\\s*vendor=(.*?)\\s*\\|\\s*renderer=(.*?)\\s*\\|\\s*gl_version=(.*?)\\s*$"
+    r"^FPS_BENCHMARK_DEVICE:\s*vendor=(.*?)\s*\|\s*renderer=(.*?)\s*\|\s*gl_version=(.*?)\s*$"
 )
-_CONTEXT = re.compile(r"^FPS_BENCHMARK_CONTEXT:\\s*(.*?)\\s*$")
-_NUMBER = re.compile(r"^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?$")
+_CONTEXT = re.compile(r"^FPS_BENCHMARK_CONTEXT:\s*(.*?)\s*$")
+_NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 _SHA256 = re.compile(r"^[0-9a-fA-F]{64}$")
 _REVISION = re.compile(r"^[0-9a-fA-F]{40}$")
 
@@ -33,7 +32,7 @@ def _float(value, field):
 
 
 def _int(value, field):
-    if not re.fullmatch(r"-?\\d+", value):
+    if not re.fullmatch(r"-?\d+", value):
         raise ValueError(f"invalid {field}")
     return int(value)
 
@@ -56,11 +55,11 @@ def parse_fps_device_context(text):
     fields = {}
     for key in ("mode", "seed", "level_seed", "room", "yaw_rad", "pitch_rad",
                 "fov_rad", "drawable", "size_known", "swap_interval", "swap_known"):
-        match = re.search(rf"(?:^|\\s){key}=([^\\s]+)", context)
+        match = re.search(rf"(?:^|\s){key}=([^\s]+)", context)
         if not match or key in fields:
             raise ValueError(f"missing or duplicate {key}")
         fields[key] = match.group(1)
-    pos = re.search(r"(?:^|\\s)position=\\(([^,]+),([^\\)]+)\\)", context)
+    pos = re.search(r"(?:^|\s)position=\(([^,]+),([^\)]+)\)", context)
     if not pos:
         raise ValueError("missing camera position")
     mode = _known(fields["mode"])
@@ -69,7 +68,7 @@ def parse_fps_device_context(text):
     room = _int(fields["room"], "room")
     if not (0 <= seed <= 0xFFFFFFFF and 0 <= level_seed <= 0xFFFFFFFF and room >= 0):
         raise ValueError("seed or room is outside supported range")
-    width_height = re.fullmatch(r"(\\d+)x(\\d+)", fields["drawable"])
+    width_height = re.fullmatch(r"(\d+)x(\d+)", fields["drawable"])
     if not width_height:
         raise ValueError("invalid drawable resolution")
     width, height = map(int, width_height.groups())
