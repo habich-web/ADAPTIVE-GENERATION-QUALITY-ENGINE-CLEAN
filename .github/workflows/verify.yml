@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: habich-web/RETRO-PLATFORM-FACTORY
-          ref: cc006012a8065659d566581f0f20d404a1ab11b0
+          ref: 3d02dcdcab304fe1cdb0de80dee9a0ac6cdf361d
           path: factory-checkouts/platform-transfer
           persist-credentials: false
       - uses: actions/setup-node@v4
