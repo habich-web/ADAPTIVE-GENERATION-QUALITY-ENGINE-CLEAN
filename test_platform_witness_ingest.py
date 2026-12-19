@@ -16,3 +16,13 @@ class WitnessTests(unittest.TestCase):
         for key,value in [('dashFrames',True),('frames',301),('skyHops',5),('landingAim','unknown')]:
             x=sample();x['witnesses'][0]['witness'][key]=value
             with self.assertRaises(ValueError): assess_witnesses(x)
+
+    def test_offset_witness(self):
+        x=sample();x['witnesses'][0]['witness']['startOffset']=48
+        self.assertEqual(assess_witnesses(x)['candidate_routes'],1)
+    def test_invalid_offsets(self):
+        for offset in (True,-1,7,97,None):
+            x=sample();x['witnesses'][0]['witness']['startOffset']=offset
+            with self.assertRaises(ValueError): assess_witnesses(x)
+        x=sample();x['witnesses'][0]['witness'].update(startOffset=48,skyHops=0)
+        with self.assertRaises(ValueError): assess_witnesses(x)

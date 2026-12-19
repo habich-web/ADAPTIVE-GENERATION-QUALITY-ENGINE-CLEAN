@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from platform_witness_ingest import assess_witnesses
 
-REV='c1e4604c5a8260efe6d1a5f1f9dd1ce041e536c5'
+REV='b2c1b8fe0c7d5f4209f026e7c015affe42ecf5ae'
 def run(root, seeds=(1,42,12345)):
     seeds=tuple(seeds)
     if not 1<=len(seeds)<=256 or any(type(s) is not int or not 0<=s<=2**32-1 for s in seeds) or len(set(seeds))!=len(seeds):

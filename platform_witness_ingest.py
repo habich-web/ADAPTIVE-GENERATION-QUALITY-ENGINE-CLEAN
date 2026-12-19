@@ -16,4 +16,7 @@ def assess_witnesses(raw):
             continue
         if not isinstance(w,dict) or type(w.get('skyHops')) is not int or w['skyHops'] not in (0,4) or w.get('landingAim') not in ('near','center','far') or type(w.get('dashFrames')) is not int or not 0<=w['dashFrames']<=12 or type(w.get('frames')) is not int or not 1<=w['frames']<=300:
             raise ValueError('invalid strategy witness')
+        offset=w.get('startOffset',0)
+        if type(offset) is not int or offset not in (0,8,16,24,32,48,64,96) or (offset and w['skyHops']!=4):
+            raise ValueError('invalid takeoff offset')
     return dict(direct=direct,candidate_routes=len(witnesses)-len(unresolved),unresolved_routes=unresolved,status='NOT_VERIFIED',promotion_authorized=False)
