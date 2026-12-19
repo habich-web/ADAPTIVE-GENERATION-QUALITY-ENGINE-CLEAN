@@ -60,6 +60,12 @@ jobs:
           ref: 69efd0a856f4992ec2fa0ea9b2c09c68c1bb895d
           path: factory-checkouts/platform-baseline
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: habich-web/RETRO-PLATFORM-FACTORY
+          ref: cc006012a8065659d566581f0f20d404a1ab11b0
+          path: factory-checkouts/platform-transfer
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -68,3 +74,4 @@ jobs:
           python -m pip install --only-binary=:all: Pillow==12.3.0
           python -B factory_contract_smoke.py factory-checkouts/fps factory-checkouts/platform
           python -B paired_contract.py factory-checkouts/fps factory-checkouts/fps-candidate factory-checkouts/platform-baseline factory-checkouts/platform
+          python -B platform_transfer_contract.py factory-checkouts/platform-transfer
