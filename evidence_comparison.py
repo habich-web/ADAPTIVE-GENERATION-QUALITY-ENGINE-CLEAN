@@ -3,12 +3,16 @@ def compare_reports(before, after):
     for report in (before, after):
         if report.get('validation') != 'PASS' or report.get('expected_coverage_checked') is not True:
             raise ValueError('validated explicit coverage required')
-    a,b=before['cases'],after['cases']
+    a,b=before.get('cases'),after.get('cases')
+    if not isinstance(a,dict) or not isinstance(b,dict):
+        raise ValueError('stage cases must be mappings')
     if not a or set(a)!=set(b):
         raise ValueError('identical nonempty stage coverage required')
     changes={}
     for key in sorted(a):
         x,y=a[key],b[key]
+        if not isinstance(x,dict) or not isinstance(y,dict):
+            raise ValueError('stage entries must be mappings')
         for case in (x,y):
             if type(case.get('completed')) is not bool:
                 raise ValueError('completion must be boolean')
