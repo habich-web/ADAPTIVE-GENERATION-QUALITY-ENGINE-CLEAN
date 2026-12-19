@@ -7,6 +7,7 @@ from partial_evidence import assess_partial
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('snapshots',nargs='+')
+    parser.add_argument('--report',action='store_true',help='Include diagnostic summary and recommendations')
     args=parser.parse_args(argv)
     results=[]
     for name in args.snapshots:
@@ -19,8 +20,20 @@ def main(argv=None):
             results.append(assess_partial(raw))
         except (OSError,ValueError,TypeError,KeyError,OverflowError) as exc:
             results.append(dict(status='INVALID_EVIDENCE',promotion_authorized=False,error=type(exc).__name__))
-    print(json.dumps(dict(results=results,promotion_authorized=False),allow_nan=False,sort_keys=True))
-    return int(any(r['status']=='INVALID_EVIDENCE' for r in results))
+    output=dict(results=results,promotion_authorized=False)
+    if args.report:
+        from evidence_report import summarize
+        from evidence_advice import recommend
+        if any(r['status']=='INVALID_EVIDENCE' for r in results):
+            output['report_status']='INVALID_EVIDENCE'
+        else:
+            try:
+                output['summary']=summarize(results)
+                output['recommendations']=recommend(results)
+            except ValueError:
+                output['report_status']='INVALID_EVIDENCE'
+    print(json.dumps(output,allow_nan=False,sort_keys=True))
+    return int(output.get('report_status')=='INVALID_EVIDENCE' or any(r['status']=='INVALID_EVIDENCE' for r in results))
 
 if __name__=='__main__':
     raise SystemExit(main())
