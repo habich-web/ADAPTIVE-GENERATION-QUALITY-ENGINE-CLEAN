@@ -18,9 +18,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-screenshots.txt
       - name: Install supported screenshot dependency
-        run: |
-          python -m pip install --only-binary=:all: Pillow==12.3.0
+        run: python -m pip install --only-binary=:all: -r requirements-screenshots.txt
       - name: Verify the dependency and run the complete suite
         run: |
           python -c "import PIL; assert PIL.__version__ == '12.3.0'"
@@ -48,6 +49,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements-screenshots.txt
       - uses: actions/checkout@v4
         with:
           repository: habich-web/RETRO-FPS-FACTORY
@@ -77,7 +80,7 @@ jobs:
           node-version: '22'
       - name: Validate generated factory snapshots
         run: |
-          python -m pip install --only-binary=:all: Pillow==12.3.0
+          python -m pip install --only-binary=:all: -r requirements-screenshots.txt
           python -B factory_contract_smoke.py factory-checkouts/fps factory-checkouts/platform
           python -B paired_contract.py factory-checkouts/fps factory-checkouts/fps-candidate factory-checkouts/platform-baseline factory-checkouts/platform
           python -B platform_transfer_contract.py factory-checkouts/platform-transfer
