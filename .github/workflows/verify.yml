@@ -66,6 +66,12 @@ jobs:
           ref: b2c1b8fe0c7d5f4209f026e7c015affe42ecf5ae
           path: factory-checkouts/platform-transfer
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: habich-web/RETRO-PLATFORM-FACTORY
+          ref: 7b6bbdf23c2fd94e9a9ad2afed92ce3c3ef4ce41
+          path: factory-checkouts/platform-chained
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -77,3 +83,4 @@ jobs:
           python -B platform_transfer_contract.py factory-checkouts/platform-transfer
 
           python -B platform_strategy_batch.py factory-checkouts/platform-transfer
+          python -B platform_chained_contract.py factory-checkouts/platform-chained
