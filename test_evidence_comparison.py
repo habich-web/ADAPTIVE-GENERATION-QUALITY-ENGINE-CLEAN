@@ -7,6 +7,24 @@ def report(completed=True, policy='route-sentinel-v3'):
                  'completed':completed,'frames':100,'deaths':0}}}
 
 class EvidenceComparisonTests(unittest.TestCase):
+    def test_validation_must_be_exact_pass_for_both_reports(self):
+        for value in (None, False, 'pass', 'WARN', 1):
+            for position in ('before', 'after'):
+                before, after = report(), report()
+                (before if position == 'before' else after)['validation'] = value
+                with self.subTest(value=value, position=position):
+                    with self.assertRaisesRegex(ValueError, 'validated explicit coverage required'):
+                        compare_reports(before, after)
+
+    def test_coverage_must_be_literal_true_for_both_reports(self):
+        for value in (None, False, 1, 'true', [], {}):
+            for position in ('before', 'after'):
+                before, after = report(), report()
+                (before if position == 'before' else after)['expected_coverage_checked'] = value
+                with self.subTest(value=value, position=position):
+                    with self.assertRaisesRegex(ValueError, 'validated explicit coverage required'):
+                        compare_reports(before, after)
+
     def test_regression(self):
         result=compare_reports(report(),report(False))
         self.assertEqual(result['regressions'],['stage'])
