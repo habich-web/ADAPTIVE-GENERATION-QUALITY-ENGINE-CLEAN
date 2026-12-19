@@ -88,7 +88,7 @@ class EvidenceComparisonTests(unittest.TestCase):
         before['cases']['second']=dict(before['cases']['stage'])
         after['cases']['second']=dict(before['cases']['second'],frames=105,deaths=1)
         result=compare_reports(before,after)
-        self.assertEqual(result['completed_cohort'],{'stages':['second'],
+        self.assertEqual(result['completed_cohort'],{'stages':['second'], 'comparable':True,
                          'frames_delta':5,'deaths_delta':1})
         self.assertFalse(result['promotion_authorized'])
 
