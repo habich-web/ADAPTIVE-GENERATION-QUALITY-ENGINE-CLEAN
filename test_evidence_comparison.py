@@ -115,3 +115,13 @@ class EvidenceComparisonTests(unittest.TestCase):
             with self.subTest(position=position):
                 with self.assertRaisesRegex(ValueError,'stage entries must be mappings'):
                     compare_reports(before,after)
+
+    def test_non_mapping_reports_fail_with_value_error(self):
+        for malformed in (None, [], 'report', 7):
+            for position in ('before','after'):
+                before,after=report(),report()
+                if position=='before': before=malformed
+                else: after=malformed
+                with self.subTest(value=malformed,position=position):
+                    with self.assertRaisesRegex(ValueError,'reports must be mappings'):
+                        compare_reports(before,after)
