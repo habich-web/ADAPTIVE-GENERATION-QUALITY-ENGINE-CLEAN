@@ -63,5 +63,13 @@ The result remains `status=NOT_VERIFIED` and
 `promotion_authorized=false` until a separately trusted CI record verifies
 the artifact-to-run relationship and all benchmark comparison requirements.
 
+The parser requires exactly one device record and one context record. Each required
+context key must occur exactly once; camera coordinates and numeric settings must
+be finite, and both run and level seeds are retained separately. The binding
+helper rejects boolean or nonpositive run IDs and malformed revision or SHA-256
+strings. These checks validate structure and identity only; they do not prove
+that the values came from the claimed workflow.
+the artifact-to-run relationship and all benchmark comparison requirements.
+
 The adapter does not execute a game, extract archives, change runtime settings,
 or promote a build. Tests use synthetic records only.
