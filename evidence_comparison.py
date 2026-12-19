@@ -22,4 +22,9 @@ def compare_reports(before, after):
     return {'status':'NOT_VERIFIED','promotion_authorized':False,
             'regressions':[k for k,v in changes.items() if v['completion_delta']<0],
             'improvements':[k for k,v in changes.items() if v['completion_delta']>0],
+            'summary':{'stages':len(changes),
+                       'completed_before':sum(int(case['completed']) for case in a.values()),
+                       'completed_after':sum(int(case['completed']) for case in b.values()),
+                       'frames_delta':sum(v['frames_delta'] for v in changes.values()),
+                       'deaths_delta':sum(v['deaths_delta'] for v in changes.values())},
             'changes':changes}
