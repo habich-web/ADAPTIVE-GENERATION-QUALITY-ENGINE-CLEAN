@@ -14,6 +14,15 @@ class ReplayManifestTests(unittest.TestCase):
         changed["seed"] += 1
         self.assertNotEqual(replay_identity(self.m), replay_identity(changed))
 
+    def test_event_order_changes_identity(self):
+        first = dict(frame=1, action="jump", pressed=True)
+        second = dict(frame=1, action="fire", pressed=True)
+        a = replay_identity(dict(self.m, events=[first, second]))
+        b = replay_identity(dict(self.m, events=[second, first]))
+        self.assertIsNotNone(a)
+        self.assertIsNotNone(b)
+        self.assertNotEqual(a, b)
+
     def test_event_boundaries(self):
         for frame in (0, 216000):
             self.assertIsNotNone(replay_identity(dict(self.m, events=[dict(frame=frame, action="jump", pressed=True)])))
