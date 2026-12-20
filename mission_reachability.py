@@ -7,12 +7,19 @@ def reachable_exit(rooms, edges, start, exit_room):
         raise ValueError("Mission exceeds graph budget")
     if start not in rooms or exit_room not in rooms:
         raise ValueError("Unknown start or exit")
+    def keyset(values):
+        if not isinstance(values, (list, tuple, set, frozenset)) or len(values) > 32:
+            raise ValueError("Invalid key collection")
+        if any(not isinstance(key, str) or not key or len(key) > 64 for key in values):
+            raise ValueError("Invalid key identifier")
+        return frozenset(values)
+    grants = {room: keyset(values) for room, values in rooms.items()}
     adjacency = {room: [] for room in rooms}
     for source, target, required in edges:
         if source not in rooms or target not in rooms:
             raise ValueError("Unknown edge endpoint")
-        adjacency[source].append((target, frozenset(required)))
-    initial = (start, frozenset(rooms[start]))
+        adjacency[source].append((target, keyset(required)))
+    initial = (start, grants[start])
     queue = deque([initial])
     seen = {initial}
     while queue:
@@ -21,7 +28,7 @@ def reachable_exit(rooms, edges, start, exit_room):
             return {"status": "REACHABLE", "promotion_authorized": False}
         for target, required in adjacency[room]:
             if required <= keys:
-                state = (target, keys | frozenset(rooms[target]))
+                state = (target, keys | grants[target])
                 if state not in seen:
                     if len(seen) >= 10000:
                         return {"status": "NOT_VERIFIED", "promotion_authorized": False}
