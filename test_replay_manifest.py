@@ -23,6 +23,11 @@ class ReplayManifestTests(unittest.TestCase):
         self.assertIsNotNone(b)
         self.assertNotEqual(a, b)
 
+    def test_invalid_button_transitions(self):
+        event = self.m["events"][0]
+        self.assertIsNone(replay_identity(dict(self.m, events=[event, event])))
+        self.assertIsNone(replay_identity(dict(self.m, events=[dict(event, pressed=False)])))
+
     def test_event_boundaries(self):
         for frame in (0, 216000):
             self.assertIsNotNone(replay_identity(dict(self.m, events=[dict(frame=frame, action="jump", pressed=True)])))
@@ -30,7 +35,7 @@ class ReplayManifestTests(unittest.TestCase):
             self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=frame, action="jump", pressed=True)])))
         self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=0, action="unknown", pressed=True)])))
         self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=0, action="jump", pressed=True, extra="x")])))
-        self.assertIsNotNone(replay_identity(dict(self.m, events=self.m["events"] * 10000)))
+        self.assertIsNotNone(replay_identity(dict(self.m, events=[dict(frame=i, action="jump", pressed=i % 2 == 0) for i in range(10000)])))
 
     def test_reject_invalid_fields(self):
         for key, value in [("version", True), ("seed", -1), ("seed", 1.0), ("head", "bad"),
