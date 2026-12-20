@@ -62,6 +62,7 @@ def assess_event(factory, head, base, evidence, required_checks):
             associations = run.get("pull_requests")
             if not isinstance(associations, list) or not any(
                     isinstance(item, dict)
+                    and type(item.get("number")) is int
                     and item.get("number") == pr_number
                     and isinstance(item.get("head"), dict)
                     and item["head"].get("sha") == head
@@ -79,6 +80,7 @@ def assess_event(factory, head, base, evidence, required_checks):
                 or artifact.get("expired") is not False
                 or type(artifact.get("size_in_bytes")) is not int
                 or artifact["size_in_bytes"] <= 0
+                or type(artifact.get("workflow_run_id")) is not int
                 or artifact.get("workflow_run_id") != run["id"]):
             return result
 
