@@ -86,6 +86,16 @@ class FPSDeviceContextTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             compare_benchmarks(baseline, candidate, context, changed)
 
+    def test_duplicate_or_malformed_camera_position_fails_closed(self):
+        variants = [
+            SAMPLE.replace("position=(12.5,8.25)",
+                           "position=(12.5,8.25) position=(3.0,4.0)"),
+            SAMPLE.replace("position=(12.5,8.25)", "position=(12.5,8.25)trailing"),
+        ]
+        for value in variants:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                parse_fps_device_context(value)
+
     def test_duplicate_context_fields_fail_closed(self):
         variants = [
             SAMPLE.replace("seed=18484", "seed=18484 seed=18484"),
