@@ -53,7 +53,7 @@ def dependency_numbers(body):
     found = set()
     for line in (body or "").splitlines():
         if line.strip().lower().startswith(("dependencies:", "depends on:")):
-            found.update(int(value) for value in re.findall(r"#([0-9]+)", line))
+            found.update(int(value) for value in re.findall(r"(?<![\w/])#([0-9]+)\b", line))
     return found
 
 def has_external_dependency(body):
