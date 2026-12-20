@@ -104,6 +104,12 @@ def linked_open_tasks(pulls):
             linked.update(int(number) for number in re.findall(r"#([1-9][0-9]*)", match.group(1)))
     return linked
 
+def external_blocked_tasks(issues):
+    """Report external dependency blockers without assigning or modifying work."""
+    return tuple(sorted(i["number"] for i in issues
+                        if i.get("state") == "open" and "pull_request" not in i
+                        and has_external_dependency(i.get("body"))))
+
 def select_one(repo, issues, pulls):
     active = any(p.get("state") == "open" and
                  p.get("head", {}).get("ref", "").startswith(WRITER_PREFIXES) for p in pulls)
@@ -144,6 +150,9 @@ def main():
                            issue["title"] + " — allowed paths: " + paths)
         else:
             summary.append("- WAIT: " + status)
+        external = external_blocked_tasks(issues)
+        if external:
+            summary.append("- External dependencies not verified: " + ", ".join("#" + str(n) for n in external))
         cycle = dependency_cycle(issues)
         if cycle:
             summary.append("- Dependency cycle: " + " -> ".join("#" + str(n) for n in cycle))
