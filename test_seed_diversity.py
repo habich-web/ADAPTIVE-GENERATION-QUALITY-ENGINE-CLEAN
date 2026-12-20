@@ -11,6 +11,14 @@ class DiversityTests(unittest.TestCase):
         self.assertFalse(report["promotion_authorized"])
         self.assertEqual(report, diversity_report(samples[::-1]))
 
+    def test_group_distribution(self):
+        samples = [{"seed": i, "signature": c * 64} for i, c in enumerate("aaabbc")]
+        report = diversity_report(samples)
+        self.assertEqual(report["duplicate_group_count"], 2)
+        self.assertEqual(report["singleton_count"], 1)
+        self.assertEqual(report["duplicate_count"], 3)
+        self.assertEqual(report["largest_group"], 3)
+
     def test_invalid(self):
         valid = {"seed": 1, "signature": "a" * 64}
         for invalid in (valid, dict(valid, seed=True), dict(valid, seed=-1),
