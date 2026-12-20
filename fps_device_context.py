@@ -60,9 +60,12 @@ def parse_fps_device_context(text):
         if len(matches) != 1:
             raise ValueError(f"missing or duplicate {key}")
         fields[key] = matches[0]
-    pos = re.search(r"(?:^|\s)position=\(([^,]+),([^\)]+)\)", context)
+    position_tokens = re.findall(r"(?:^|\\s)(position=\\S+)", context)
+    if len(position_tokens) != 1:
+        raise ValueError("missing or duplicate camera position")
+    pos = re.fullmatch(r"position=\\(([^,]+),([^\\)]+)\\)", position_tokens[0])
     if not pos:
-        raise ValueError("missing camera position")
+        raise ValueError("invalid camera position")
     mode = _known(fields["mode"])
     seed = _int(fields["seed"], "seed")
     level_seed = _int(fields["level_seed"], "level seed")
