@@ -98,5 +98,52 @@ class FactoryEventEvidenceTests(unittest.TestCase):
         self.assertEqual(self.assess()["status"], "PASS")
 
 
+
+class PlatformFactoryEventEvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.factory = "platform"
+        self.head = "d" * 40
+        self.base = "e" * 40
+        self.report = {"factory": "platform", "head": self.head, "status": "PASS"}
+        self.evidence = {
+            "repository": REPOS["platform"], "head": self.head, "base": self.base,
+            "base_ref": "main", "event": "pull_request", "pull_request": 232,
+            "workflow_run": {
+                "id": 6001, "path": ".github/workflows/verify.yml",
+                "name": "Platform prototype checks", "event": "pull_request",
+                "head_sha": self.head, "status": "completed", "conclusion": "success",
+                "pull_requests": [{
+                    "number": 232,
+                    "head": {"sha": self.head},
+                    "base": {"sha": self.base, "ref": "main"},
+                }],
+            },
+            "artifact": {
+                "id": 8001, "name": "platform-factory-browser-visual-evidence",
+                "expired": False, "size_in_bytes": 4096, "workflow_run_id": 6001,
+            },
+            "report": self.report, "digest": digest(self.report),
+            "checks": [{"name": "browser", "head": self.head, "conclusion": "success"}],
+        }
+
+    def assess(self):
+        return assess_event(self.factory, self.head, self.base, self.evidence, ["browser"])
+
+    def test_exact_platform_event_evidence_passes(self):
+        self.assertEqual(self.assess(), {"status": "PASS", "promotion_authorized": False})
+
+    def test_platform_wrong_artifact_is_not_verified(self):
+        self.evidence["artifact"]["name"] = "cathedral-evidence"
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
+    def test_platform_wrong_workflow_is_not_verified(self):
+        self.evidence["workflow_run"]["path"] = ".github/workflows/windows.yml"
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
+    def test_platform_wrong_repository_is_not_verified(self):
+        self.evidence["repository"] = REPOS["fps"]
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
+
 if __name__ == "__main__":
     unittest.main()
