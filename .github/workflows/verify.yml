@@ -1,4 +1,5 @@
 name: AGQE verification
+# Trigger a fresh pull-request verification on the rebased cache change.
 on:
   pull_request:
     branches: [main]
