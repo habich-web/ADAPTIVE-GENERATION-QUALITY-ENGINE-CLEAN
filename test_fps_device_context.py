@@ -88,6 +88,8 @@ class FPSDeviceContextTests(unittest.TestCase):
 
     def test_duplicate_or_malformed_camera_position_fails_closed(self):
         variants = [
+            SAMPLE.rstrip() + " position=\n",
+            SAMPLE.rstrip() + " seed=\n",
             SAMPLE.replace("position=(12.5,8.25)",
                            "position=(12.5,8.25) position=(3.0,4.0)"),
             SAMPLE.replace("position=(12.5,8.25)", "position=(12.5,8.25)trailing"),
