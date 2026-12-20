@@ -72,3 +72,14 @@ that the values came from the claimed workflow.
 
 The adapter does not execute a game, extract archives, change runtime settings,
 or promote a build. Tests use synthetic records only.
+
+## CPU/GPU wall-buffer comparison adapter
+
+`fps_vbo_report.validate_vbo_report(report, expected_executable_sha256)` checks the
+fixed-camera CPU/GPU/GPU/CPU summary produced by the experimental FPS Factory
+benchmark. Pass the parsed JSON object and the independently recorded executable
+SHA-256. It checks timing arithmetic, camera/device records, measured cache hits,
+buffer limits and architecture counts; it preserves fallback counts. The summary
+alone cannot authenticate the raw logs, prove visual parity or demonstrate true
+hardware acceleration. A successful validation therefore remains NOT_VERIFIED
+with promotion disabled.
