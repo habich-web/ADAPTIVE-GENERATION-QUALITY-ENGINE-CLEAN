@@ -44,3 +44,8 @@ class FPSRuntimeTests(unittest.TestCase):
         self.assertGreater(result['average_fps'],0)
         self.assertEqual(result['average_fps'],1e-308)
         self.assertFalse(result['promotion_authorized'])
+
+    def test_smallest_positive_frame_duration(self):
+        result=summarize_fps_csv(io.StringIO(HEADER+'1,1,5e-324,5e-324,0,0\n'))
+        self.assertEqual(result['average_frame_ms'],5e-324)
+        self.assertFalse(result['promotion_authorized'])
