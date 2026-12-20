@@ -52,6 +52,14 @@ class FactoryEventEvidenceTests(unittest.TestCase):
         self.evidence["workflow_run"]["path"] = ".github/workflows/verify.yml"
         self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
 
+    def test_noninteger_association_identifiers_are_rejected(self):
+        association = self.evidence["workflow_run"]["pull_requests"][0]
+        association["number"] = 159.0
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+        association["number"] = 159
+        self.evidence["artifact"]["workflow_run_id"] = 5001.0
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
     def test_wrong_pull_request_association_is_rejected(self):
         self.evidence["workflow_run"]["pull_requests"][0]["number"] = 160
         self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
