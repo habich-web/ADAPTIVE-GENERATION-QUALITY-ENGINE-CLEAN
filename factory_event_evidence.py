@@ -25,7 +25,7 @@ def assess_event(factory, head, base, evidence, required_checks):
             return result
         if not isinstance(required_checks, (list, tuple)) or not required_checks:
             return result
-        if any(not isinstance(name, str) or not name for name in required_checks):
+        if any(not isinstance(name, str) or not name.strip() for name in required_checks):
             return result
         if len(set(required_checks)) != len(required_checks):
             return result
@@ -98,7 +98,7 @@ def assess_event(factory, head, base, evidence, required_checks):
             if not isinstance(check, dict):
                 return result
             name = check.get("name")
-            if not isinstance(name, str) or name in observed or check.get("head") != head:
+            if not isinstance(name, str) or not name.strip() or name in observed or check.get("head") != head:
                 return result
             conclusion = check.get("conclusion")
             if conclusion not in ("success", "failure", "cancelled", "skipped"):
