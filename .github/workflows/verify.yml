@@ -18,6 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          # Keep the cache tied to the exact screenshot dependency input.
           cache: pip
           cache-dependency-path: requirements-screenshots.txt
       - name: Install supported screenshot dependency
