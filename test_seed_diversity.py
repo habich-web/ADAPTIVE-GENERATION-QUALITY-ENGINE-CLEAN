@@ -26,3 +26,9 @@ class DiversityTests(unittest.TestCase):
                         dict(valid, seed=2, extra="unexpected")):
             self.assertIsNone(diversity_report([valid, invalid]))
         self.assertIsNone(diversity_report([valid]))
+
+    def test_normalized_distribution(self):
+        for signatures, unique, dominant in (("aaaa", .25, 1.), ("aabc", .75, .5), ("abcd", 1., .25)):
+            report = diversity_report([{"seed": i, "signature": c * 64} for i, c in enumerate(signatures)])
+            self.assertEqual(report["unique_fraction"], unique)
+            self.assertEqual(report["dominant_signature_fraction"], dominant)
