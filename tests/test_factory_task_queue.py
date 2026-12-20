@@ -29,6 +29,11 @@ class QueueTests(unittest.TestCase):
         selected, _ = select_one("repo", issues, [])
         self.assertEqual(selected["number"], 2)
 
+    def test_unverified_external_dependency_blocks_candidate(self):
+        for dependency in ("owner/other#99", "https://github.com/owner/other/issues/99"):
+            issues = [self.issue(1, "P0: urgent", body=f"Dependencies: {dependency}\nAgent allowed files: src/a.cpp"), self.issue(2)]
+            self.assertEqual(select_one("repo", issues, [])[0]["number"], 2)
+
     def test_open_linked_task_is_not_selected_again(self):
         issues = [self.issue(1, "P0: urgent"), self.issue(2)]
         pulls = [{"state": "open", "body": "Refs #1", "head": {"ref": "fix/manual"}}]
