@@ -56,6 +56,12 @@ def dependency_numbers(body):
             found.update(int(value) for value in re.findall(r"#([0-9]+)", line))
     return found
 
+def has_external_dependency(body):
+    """Do not treat an unverified external dependency as a closed local issue."""
+    return any(re.search(r"[\w.-]+/[\w.-]+#[1-9][0-9]*|https?://", line)
+               for line in (body or "").splitlines()
+               if line.strip().lower().startswith(("dependencies:", "depends on:")))
+
 def dependency_cycle(issues):
     """Report one cycle among open local issues, without changing eligibility."""
     graph = {i["number"]: dependency_numbers(i.get("body"))
@@ -114,7 +120,7 @@ def select_one(repo, issues, pulls):
         if labels & BLOCKING or not labels & READY:
             continue
         paths = allowed_paths(issue.get("body"))
-        if not paths or dependency_numbers(issue.get("body")) & open_numbers:
+        if not paths or has_external_dependency(issue.get("body")) or dependency_numbers(issue.get("body")) & open_numbers:
             continue
         candidates.append((issue_priority(issue), 0 if "agent-ready" in labels else 1,
                            issue["number"], issue, paths))
