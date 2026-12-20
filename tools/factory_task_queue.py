@@ -6,7 +6,8 @@ import os
 import re
 import urllib.request
 
-REPOSITORIES = ("habich-web/RETRO-PLATFORM-FACTORY", "habich-web/RETRO-FPS-FACTORY")
+REPOSITORIES = ("habich-web/RETRO-PLATFORM-FACTORY", "habich-web/RETRO-FPS-FACTORY",
+                "habich-web/ADAPTIVE-GENERATION-QUALITY-ENGINE-CLEAN")
 BLOCKING = {"blocked", "needs-human", "do-not-merge"}
 READY = {"agent-ready", "good first issue"}
 WRITER_PREFIXES = ("multi-agent/issue-", "gemini/issue-", "fps-cpp-agent/issue-", "fps-agent/issue-")
