@@ -23,6 +23,12 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(issue_priority(self.issue(2, "P0: urgent")), 0)
         self.assertEqual(issue_priority(self.issue(3, "P2: later")), 2)
 
+    def test_external_reference_does_not_create_local_cycle(self):
+        issues = [self.issue(1, body="Dependencies: owner/other#1")]
+        self.assertEqual(dependency_cycle(issues), ())
+        self.assertEqual(cycle_blocked_tasks(issues), ())
+        self.assertEqual(dependency_numbers("Dependencies: owner/other#1, #2"), {2})
+
     def test_dependency_parser(self):
         self.assertEqual(dependency_numbers("Dependencies: #12, #14\nother: #99"), {12, 14})
 
