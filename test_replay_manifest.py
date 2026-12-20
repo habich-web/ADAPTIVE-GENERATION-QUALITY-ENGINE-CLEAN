@@ -14,6 +14,15 @@ class ReplayManifestTests(unittest.TestCase):
         changed["seed"] += 1
         self.assertNotEqual(replay_identity(self.m), replay_identity(changed))
 
+    def test_event_boundaries(self):
+        for frame in (0, 216000):
+            self.assertIsNotNone(replay_identity(dict(self.m, events=[dict(frame=frame, action="jump", pressed=True)])))
+        for frame in (-1, 216001, True, 1.0):
+            self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=frame, action="jump", pressed=True)])))
+        self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=0, action="unknown", pressed=True)])))
+        self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=0, action="jump", pressed=True, extra="x")])))
+        self.assertIsNotNone(replay_identity(dict(self.m, events=self.m["events"] * 10000)))
+
     def test_reject_invalid_fields(self):
         for key, value in [("version", True), ("seed", -1), ("seed", 1.0), ("head", "bad"),
                            ("factory", []), ("failure", "arbitrary text"), ("events", [None]),
