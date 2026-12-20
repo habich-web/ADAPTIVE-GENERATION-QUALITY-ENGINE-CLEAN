@@ -36,6 +36,11 @@ class QueueTests(unittest.TestCase):
         pulls[0]["state"] = "closed"
         self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 1)
 
+    def test_multiple_local_links(self):
+        issues = [self.issue(1), self.issue(2), self.issue(3)]
+        pulls = [{"state": "open", "body": "Refs #1, #2", "head": {"ref": "fix/manual"}}]
+        self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 3)
+
     def test_active_writer_pauses_queue(self):
         issues = [self.issue(1)]
         pulls = [{"state": "open", "head": {"ref": "fps-cpp-agent/issue-1-123"}}]
