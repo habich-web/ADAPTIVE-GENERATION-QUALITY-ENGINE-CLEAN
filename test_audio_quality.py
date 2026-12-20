@@ -1,5 +1,5 @@
 import unittest
-from audio_quality import measure_pcm
+from audio_quality import measure_pcm, cue_coverage
 
 class AudioQualityTests(unittest.TestCase):
     def test_silence(self):
@@ -20,3 +20,14 @@ class AudioQualityTests(unittest.TestCase):
                 measure_pcm(samples, 8000)
         with self.assertRaises(ValueError):
             measure_pcm([0], 0)
+
+    def test_cue_coverage(self):
+        result = cue_coverage(["jump", "damage"], ["jump"], ["damage"])
+        self.assertEqual(result["missing_audio"], ["damage"])
+        self.assertEqual(result["missing_visual"], ["jump"])
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_invalid_cues(self):
+        for invalid in (["jump", "jump"], [""], [1], "jump"):
+            with self.assertRaises(ValueError):
+                cue_coverage(invalid, [], [])
