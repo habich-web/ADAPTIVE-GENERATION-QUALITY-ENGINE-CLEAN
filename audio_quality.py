@@ -15,3 +15,19 @@ def measure_pcm(samples, sample_rate):
             "silent": not any(samples),
             "loop_boundary_delta": abs(samples[-1]-samples[0]),
             "promotion_authorized": False}
+
+
+def cue_coverage(required, available, visual_alternatives):
+    """Report missing cues and visual alternatives independently."""
+    def validated(values):
+        if not isinstance(values, (list, tuple)) or len(values) > 1024:
+            raise ValueError("Invalid cue collection")
+        if any(not isinstance(x, str) or not x.strip() or len(x) > 128 for x in values):
+            raise ValueError("Invalid cue identifier")
+        if len(set(values)) != len(values):
+            raise ValueError("Duplicate cue identifier")
+        return set(values)
+    required, available, visual_alternatives = map(validated, (required, available, visual_alternatives))
+    return {"missing_audio": sorted(required - available),
+            "missing_visual": sorted(required - visual_alternatives),
+            "promotion_authorized": False}
