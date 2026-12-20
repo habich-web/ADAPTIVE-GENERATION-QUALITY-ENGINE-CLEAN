@@ -34,10 +34,16 @@ def summarize_fps_csv(stream):
         slow50+=b
     if not frames or not math.isfinite(seconds) or not math.isfinite(weighted):
         raise ValueError('empty or invalid benchmark')
-    fps=frames/seconds
-    if not math.isfinite(fps):
+    try:
+        fps=frames/seconds
+    except OverflowError as exc:
+        raise ValueError('benchmark FPS out of range') from exc
+    if not math.isfinite(fps) or fps <= 0:
         raise ValueError('nonfinite benchmark FPS')
+    average_ms=weighted/frames
+    if not math.isfinite(average_ms) or average_ms <= 0:
+        raise ValueError('invalid derived frame time')
     return dict(windows=windows,frames=frames,elapsed_s=seconds,average_fps=fps,
-                average_frame_ms=weighted/frames,max_frame_ms=maximum,
+                average_frame_ms=average_ms,max_frame_ms=maximum,
                 frames_over_33ms=slow33,frames_over_50ms=slow50,
                 one_percent_low_fps=None,status='NOT_VERIFIED',promotion_authorized=False)

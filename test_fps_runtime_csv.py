@@ -38,3 +38,19 @@ class FPSRuntimeTests(unittest.TestCase):
         self.assertEqual(result['average_fps'],60)
         self.assertEqual(result['status'],'NOT_VERIFIED')
         self.assertFalse(result['promotion_authorized'])
+
+    def test_extreme_but_finite_rate_remains_supported(self):
+        result=summarize_fps_csv(io.StringIO(HEADER+'1e308,1,20,40,0,0\n'))
+        self.assertGreater(result['average_fps'],0)
+        self.assertEqual(result['average_fps'],1e-308)
+        self.assertFalse(result['promotion_authorized'])
+
+    def test_smallest_positive_frame_duration(self):
+        result=summarize_fps_csv(io.StringIO(HEADER+'1,1,5e-324,5e-324,0,0\n'))
+        self.assertEqual(result['average_frame_ms'],5e-324)
+        self.assertFalse(result['promotion_authorized'])
+
+    def test_accumulated_window_overflow(self):
+        for row in ('1e308,1,20,40,0,0\n', '1,1,1e308,1e308,0,0\n'):
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, 'empty or invalid benchmark'):
+                summarize_fps_csv(io.StringIO(HEADER+row*2))
