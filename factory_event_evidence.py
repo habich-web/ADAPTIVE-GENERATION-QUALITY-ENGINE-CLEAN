@@ -37,7 +37,8 @@ def assess_event(factory, head, base, evidence, required_checks):
             return result
         event = evidence.get("event")
         if event == "pull_request":
-            if type(evidence.get("pull_request")) is not int or evidence["pull_request"] <= 0:
+            pr_number = evidence.get("pull_request")
+            if type(pr_number) is not int or pr_number <= 0:
                 return result
         elif event == "push":
             if evidence.get("ref") != "refs/heads/main":
@@ -57,6 +58,18 @@ def assess_event(factory, head, base, evidence, required_checks):
                 or run.get("status") != "completed"
                 or run.get("conclusion") != "success"):
             return result
+        if event == "pull_request":
+            associations = run.get("pull_requests")
+            if not isinstance(associations, list) or not any(
+                    isinstance(item, dict)
+                    and item.get("number") == pr_number
+                    and isinstance(item.get("head"), dict)
+                    and item["head"].get("sha") == head
+                    and isinstance(item.get("base"), dict)
+                    and item["base"].get("sha") == base
+                    and item["base"].get("ref") == "main"
+                    for item in associations):
+                return result
 
         artifact = evidence.get("artifact")
         if not isinstance(artifact, dict):
