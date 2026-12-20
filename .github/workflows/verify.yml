@@ -2,6 +2,7 @@ name: AGQE verification
 on:
   pull_request:
     branches: [main]
+  # Keep the performance branch verifications active after the main CI trigger fix.
   push:
     branches: [main, 'migration/reviewed-agqe', 'perf/**']
   workflow_dispatch:
