@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+from tools.factory_task_queue import github_pages
 from tools.factory_task_queue import dependency_cycle, cycle_blocked_tasks
 from tools.factory_task_queue import allowed_paths, dependency_numbers, issue_priority, select_one
 
@@ -49,6 +51,23 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(cycle_blocked_tasks(issues), (1,2,3,4,5,6))
         self.assertEqual(cycle_blocked_tasks(list(reversed(issues))), (1,2,3,4,5,6))
         self.assertEqual(cycle_blocked_tasks([self.issue(8)]), ())
+
+    def test_pagination_includes_later_open_dependencies(self):
+        with patch("tools.factory_task_queue.github_json", side_effect=[[self.issue(i) for i in range(1, 101)], [self.issue(101)]]) as fetch:
+            rows = github_pages("https://example.test/issues?per_page=100")
+            self.assertEqual(len(rows), 101)
+            self.assertEqual(rows[-1]["number"], 101)
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_pagination_budget_fails_closed(self):
+        with patch("tools.factory_task_queue.github_json", side_effect=[[self.issue(i) for i in range(page*100+1, page*100+101)] for page in range(20)]):
+            with self.assertRaises(ValueError):
+                github_pages("https://example.test/issues?per_page=100")
+
+    def test_repeated_item_across_pages_fails_closed(self):
+        with patch("tools.factory_task_queue.github_json", side_effect=[[self.issue(i) for i in range(1, 101)], [self.issue(100)]]):
+            with self.assertRaisesRegex(ValueError, "repeated"):
+                github_pages("https://example.test/issues?per_page=100")
 
 if __name__ == "__main__":
     unittest.main()
