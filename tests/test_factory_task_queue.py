@@ -43,8 +43,13 @@ class QueueTests(unittest.TestCase):
             self.assertEqual(fetch.call_count, 2)
 
     def test_pagination_budget_fails_closed(self):
-        with patch("tools.factory_task_queue.github_json", return_value=[{}]*100):
+        with patch("tools.factory_task_queue.github_json", side_effect=[[self.issue(i) for i in range(page*100+1, page*100+101)] for page in range(20)]):
             with self.assertRaises(ValueError):
+                github_pages("https://example.test/issues?per_page=100")
+
+    def test_repeated_item_across_pages_fails_closed(self):
+        with patch("tools.factory_task_queue.github_json", side_effect=[[self.issue(i) for i in range(1, 101)], [self.issue(100)]]):
+            with self.assertRaisesRegex(ValueError, "repeated"):
                 github_pages("https://example.test/issues?per_page=100")
 
 if __name__ == "__main__":
