@@ -16,6 +16,11 @@ class FactoryEventEvidenceTests(unittest.TestCase):
                 "id": 5001, "path": ".github/workflows/windows.yml",
                 "name": "Windows build and tests", "event": "pull_request",
                 "head_sha": self.head, "status": "completed", "conclusion": "success",
+                "pull_requests": [{
+                    "number": 159,
+                    "head": {"sha": self.head},
+                    "base": {"sha": self.base, "ref": "main"},
+                }],
             },
             "artifact": {
                 "id": 7001, "name": "cathedral-evidence", "expired": False,
@@ -45,6 +50,18 @@ class FactoryEventEvidenceTests(unittest.TestCase):
 
     def test_wrong_workflow_is_rejected(self):
         self.evidence["workflow_run"]["path"] = ".github/workflows/verify.yml"
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
+    def test_wrong_pull_request_association_is_rejected(self):
+        self.evidence["workflow_run"]["pull_requests"][0]["number"] = 160
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
+    def test_wrong_associated_base_sha_is_rejected(self):
+        self.evidence["workflow_run"]["pull_requests"][0]["base"]["sha"] = "c" * 40
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
+    def test_missing_pull_request_association_is_rejected(self):
+        self.evidence["workflow_run"]["pull_requests"] = []
         self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
 
     def test_artifact_from_another_run_is_rejected(self):
