@@ -29,6 +29,13 @@ class QueueTests(unittest.TestCase):
         selected, _ = select_one("repo", issues, [])
         self.assertEqual(selected["number"], 2)
 
+    def test_open_linked_task_is_not_selected_again(self):
+        issues = [self.issue(1, "P0: urgent"), self.issue(2)]
+        pulls = [{"state": "open", "body": "Refs #1", "head": {"ref": "fix/manual"}}]
+        self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 2)
+        pulls[0]["state"] = "closed"
+        self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 1)
+
     def test_active_writer_pauses_queue(self):
         issues = [self.issue(1)]
         pulls = [{"state": "open", "head": {"ref": "fps-cpp-agent/issue-1-123"}}]

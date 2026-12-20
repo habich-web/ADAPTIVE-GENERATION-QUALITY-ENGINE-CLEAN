@@ -88,6 +88,12 @@ def allowed_paths(body):
                  if row.startswith("Agent allowed files:")), "")
     return tuple(sorted({part.strip() for part in line.split(",") if part.strip()}))
 
+def linked_open_tasks(pulls):
+    """Recognize explicit local task references in open PR descriptions."""
+    return {int(number) for pull in pulls if pull.get("state") == "open"
+            for number in re.findall(r"(?im)^\s*(?:refs|fixes|closes|resolves|addresses)\s+#([1-9][0-9]*)\b",
+                                     pull.get("body") or "")}
+
 def select_one(repo, issues, pulls):
     active = any(p.get("state") == "open" and
                  p.get("head", {}).get("ref", "").startswith(WRITER_PREFIXES) for p in pulls)
@@ -95,9 +101,10 @@ def select_one(repo, issues, pulls):
         return None, "paused: an agent PR is already open"
     open_numbers = {i["number"] for i in issues
                     if i.get("state") == "open" and "pull_request" not in i}
+    linked = linked_open_tasks(pulls)
     candidates = []
     for issue in issues:
-        if issue.get("state") != "open" or "pull_request" in issue:
+        if issue.get("state") != "open" or "pull_request" in issue or issue["number"] in linked:
             continue
         labels = {item["name"].lower() for item in issue.get("labels", [])}
         if labels & BLOCKING or not labels & READY:
