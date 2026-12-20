@@ -1,0 +1,28 @@
+import copy
+import unittest
+from replay_manifest import replay_identity
+
+class ReplayManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.m = dict(version=1, factory="fps", head="a"*40, seed=42,
+                      events=[dict(frame=0, action="jump", pressed=True)], failure="collision")
+
+    def test_stable_identity(self):
+        self.assertEqual(len(replay_identity(self.m)), 64)
+        self.assertEqual(replay_identity(self.m), replay_identity(dict(reversed(list(self.m.items())))))
+        changed = copy.deepcopy(self.m)
+        changed["seed"] += 1
+        self.assertNotEqual(replay_identity(self.m), replay_identity(changed))
+
+    def test_reject_invalid_fields(self):
+        for key, value in [("version", True), ("seed", -1), ("seed", 1.0), ("head", "bad"),
+                           ("factory", []), ("failure", "arbitrary text"), ("events", [None]),
+                           ("events", [self.m["events"][0]] * 10001)]:
+            with self.subTest(key=key):
+                self.assertIsNone(replay_identity(dict(self.m, **{key: value})))
+        self.assertIsNone(replay_identity(dict(self.m, token="not allowed")))
+        self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=1, action="jump", pressed=1)])))
+        self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=2, action="jump", pressed=True), self.m["events"][0]])))
+
+if __name__ == "__main__":
+    unittest.main()
