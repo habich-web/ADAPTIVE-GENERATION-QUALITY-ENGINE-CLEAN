@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, 'migration/reviewed-agqe']
+    branches: [main, 'migration/reviewed-agqe', 'perf/**']
   workflow_dispatch:
 permissions:
   contents: read
