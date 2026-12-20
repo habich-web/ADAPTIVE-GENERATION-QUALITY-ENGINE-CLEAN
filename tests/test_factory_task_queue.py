@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+from tools.factory_task_queue import github_pages
 from tools.factory_task_queue import allowed_paths, dependency_numbers, issue_priority, select_one
 
 class QueueTests(unittest.TestCase):
@@ -32,6 +34,18 @@ class QueueTests(unittest.TestCase):
         selected, status = select_one("repo", issues, pulls)
         self.assertIsNone(selected)
         self.assertTrue(status.startswith("paused"))
+
+    def test_pagination_includes_later_open_dependencies(self):
+        with patch("tools.factory_task_queue.github_json", side_effect=[[self.issue(i) for i in range(1, 101)], [self.issue(101)]]) as fetch:
+            rows = github_pages("https://example.test/issues?per_page=100")
+            self.assertEqual(len(rows), 101)
+            self.assertEqual(rows[-1]["number"], 101)
+            self.assertEqual(fetch.call_count, 2)
+
+    def test_pagination_budget_fails_closed(self):
+        with patch("tools.factory_task_queue.github_json", return_value=[{}]*100):
+            with self.assertRaises(ValueError):
+                github_pages("https://example.test/issues?per_page=100")
 
 if __name__ == "__main__":
     unittest.main()
