@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read-only cross-factory queue ranking. Never assigns, edits, or merges work."""
+from graphlib import TopologicalSorter, CycleError
 import json
 import os
 import re
@@ -36,6 +37,33 @@ def dependency_numbers(body):
         if line.strip().lower().startswith(("dependencies:", "depends on:")):
             found.update(int(value) for value in re.findall(r"#([0-9]+)", line))
     return found
+
+def dependency_cycle(issues):
+    """Report one cycle among open local issues, without changing eligibility."""
+    graph = {i["number"]: dependency_numbers(i.get("body"))
+             for i in issues if i.get("state") == "open" and "pull_request" not in i}
+    graph = {n: sorted(deps & graph.keys()) for n, deps in sorted(graph.items())}
+    try:
+        TopologicalSorter(graph).prepare()
+    except CycleError as error:
+        return tuple(error.args[1])
+    return ()
+
+def cycle_blocked_tasks(issues):
+    """Return all tasks blocked by cycles, including downstream dependents."""
+    graph = {i["number"]: dependency_numbers(i.get("body"))
+             for i in issues if i.get("state") == "open" and "pull_request" not in i}
+    sorter = TopologicalSorter({n: sorted(deps & graph.keys()) for n, deps in sorted(graph.items())})
+    try:
+        sorter.prepare()
+    except CycleError:
+        pass
+    remaining = set(graph)
+    while sorter.is_active():
+        ready = sorter.get_ready()
+        remaining.difference_update(ready)
+        sorter.done(*ready)
+    return tuple(sorted(remaining))
 
 def allowed_paths(body):
     line = next((row.partition(":")[2].strip() for row in (body or "").splitlines()
@@ -81,6 +109,12 @@ def main():
                            issue["title"] + " — allowed paths: " + paths)
         else:
             summary.append("- WAIT: " + status)
+        cycle = dependency_cycle(issues)
+        if cycle:
+            summary.append("- Dependency cycle: " + " -> ".join("#" + str(n) for n in cycle))
+        blocked = cycle_blocked_tasks(issues)
+        if blocked:
+            summary.append("- Cycle-blocked tasks (including dependents): " + ", ".join("#" + str(n) for n in blocked))
         summary.append("")
     output = os.environ.get("GITHUB_STEP_SUMMARY")
     if output:

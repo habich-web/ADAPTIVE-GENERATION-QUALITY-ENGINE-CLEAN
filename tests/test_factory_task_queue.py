@@ -1,4 +1,5 @@
 import unittest
+from tools.factory_task_queue import dependency_cycle, cycle_blocked_tasks
 from tools.factory_task_queue import allowed_paths, dependency_numbers, issue_priority, select_one
 
 class QueueTests(unittest.TestCase):
@@ -32,6 +33,22 @@ class QueueTests(unittest.TestCase):
         selected, status = select_one("repo", issues, pulls)
         self.assertIsNone(selected)
         self.assertTrue(status.startswith("paused"))
+
+    def test_dependency_cycle_diagnostic(self):
+        issues = [self.issue(1, body="Dependencies: #2"), self.issue(2, body="Dependencies: #1")]
+        cycle = dependency_cycle(issues)
+        self.assertEqual(set(cycle), {1, 2})
+        self.assertEqual(cycle[0], cycle[-1])
+        self.assertEqual(dependency_cycle(list(reversed(issues))), cycle)
+        self.assertEqual(dependency_cycle([self.issue(3, body="Dependencies: #3")]), (3, 3))
+        self.assertEqual(dependency_cycle([self.issue(1, body="Dependencies: #2"), self.issue(2)]), ())
+
+    def test_all_cycle_blocked_tasks(self):
+        issues = [self.issue(n, body=f"Dependencies: #{dep}") for n, dep in [(1,2),(2,1),(3,4),(4,3),(5,1),(6,5),(7,8)]]
+        issues.append(self.issue(8))
+        self.assertEqual(cycle_blocked_tasks(issues), (1,2,3,4,5,6))
+        self.assertEqual(cycle_blocked_tasks(list(reversed(issues))), (1,2,3,4,5,6))
+        self.assertEqual(cycle_blocked_tasks([self.issue(8)]), ())
 
 if __name__ == "__main__":
     unittest.main()
