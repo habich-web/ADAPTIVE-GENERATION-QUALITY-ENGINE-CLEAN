@@ -38,3 +38,9 @@ class FPSRuntimeTests(unittest.TestCase):
         self.assertEqual(result['average_fps'],60)
         self.assertEqual(result['status'],'NOT_VERIFIED')
         self.assertFalse(result['promotion_authorized'])
+
+    def test_extreme_but_finite_rate_remains_supported(self):
+        result=summarize_fps_csv(io.StringIO(HEADER+'1e308,1,20,40,0,0\n'))
+        self.assertGreater(result['average_fps'],0)
+        self.assertEqual(result['average_fps'],1e-308)
+        self.assertFalse(result['promotion_authorized'])
