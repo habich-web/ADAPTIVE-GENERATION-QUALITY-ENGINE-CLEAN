@@ -89,10 +89,14 @@ def allowed_paths(body):
     return tuple(sorted({part.strip() for part in line.split(",") if part.strip()}))
 
 def linked_open_tasks(pulls):
-    """Recognize explicit local task references in open PR descriptions."""
-    return {int(number) for pull in pulls if pull.get("state") == "open"
-            for number in re.findall(r"(?im)^\s*(?:refs|fixes|closes|resolves|addresses)\s+#([1-9][0-9]*)\b",
-                                     pull.get("body") or "")}
+    """Recognize explicit local task references, including comma-separated lists."""
+    linked = set()
+    for pull in pulls:
+        if pull.get("state") != "open":
+            continue
+        for match in re.finditer(r"(?im)^[ \t]*(?:refs|fixes|closes|resolves|addresses)[ \t]+(#[1-9][0-9]*(?:[ \t]*,[ \t]*#[1-9][0-9]*)*)\b", pull.get("body") or ""):
+            linked.update(int(number) for number in re.findall(r"#([1-9][0-9]*)", match.group(1)))
+    return linked
 
 def select_one(repo, issues, pulls):
     active = any(p.get("state") == "open" and
