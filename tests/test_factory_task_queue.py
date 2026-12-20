@@ -1,0 +1,37 @@
+import unittest
+from tools.factory_task_queue import allowed_paths, dependency_numbers, issue_priority, select_one
+
+class QueueTests(unittest.TestCase):
+    def issue(self, number, title="P1: task", labels=None, body="Agent allowed files: src/a.cpp"):
+        return {"number": number, "title": title, "state": "open",
+                "labels": [{"name": x} for x in (labels or ["agent-ready"])],
+                "body": body, "html_url": "https://example.test/" + str(number)}
+
+    def test_priority_uses_title(self):
+        self.assertEqual(issue_priority(self.issue(2, "P0: urgent")), 0)
+        self.assertEqual(issue_priority(self.issue(3, "P2: later")), 2)
+
+    def test_dependency_parser(self):
+        self.assertEqual(dependency_numbers("Dependencies: #12, #14\nother: #99"), {12, 14})
+
+    def test_requires_explicit_scope_and_approval(self):
+        issues = [self.issue(1, body="No scope"),
+                  self.issue(2, labels=["bug"], body="Agent allowed files: src/b.cpp")]
+        selected, status = select_one("repo", issues, [])
+        self.assertIsNone(selected)
+        self.assertEqual(status, "no unblocked, scoped, approved task")
+
+    def test_open_dependency_blocks_candidate(self):
+        issues = [self.issue(1, body="Dependencies: #2\nAgent allowed files: src/a.cpp"), self.issue(2)]
+        selected, _ = select_one("repo", issues, [])
+        self.assertEqual(selected["number"], 2)
+
+    def test_active_writer_pauses_queue(self):
+        issues = [self.issue(1)]
+        pulls = [{"state": "open", "head": {"ref": "fps-cpp-agent/issue-1-123"}}]
+        selected, status = select_one("repo", issues, pulls)
+        self.assertIsNone(selected)
+        self.assertTrue(status.startswith("paused"))
+
+if __name__ == "__main__":
+    unittest.main()
