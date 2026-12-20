@@ -60,7 +60,7 @@ def assess_event(factory, head, base, evidence, required_checks):
             return result
         if event == "pull_request":
             associations = run.get("pull_requests")
-            if not isinstance(associations, list) or not any(
+            if not isinstance(associations, list) or sum(
                     isinstance(item, dict)
                     and type(item.get("number")) is int
                     and item.get("number") == pr_number
@@ -69,7 +69,7 @@ def assess_event(factory, head, base, evidence, required_checks):
                     and isinstance(item.get("base"), dict)
                     and item["base"].get("sha") == base
                     and item["base"].get("ref") == "main"
-                    for item in associations):
+                    for item in associations) != 1:
                 return result
 
         artifact = evidence.get("artifact")
