@@ -26,7 +26,7 @@ jobs:
           python -c "import PIL; assert PIL.__version__ == '12.3.0'"
           PYTHONDONTWRITEBYTECODE=1 python -W default -m unittest discover
 
-  factory-base-contract:
+  factory-contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
