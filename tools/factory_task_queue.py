@@ -49,6 +49,22 @@ def dependency_cycle(issues):
         return tuple(error.args[1])
     return ()
 
+def cycle_blocked_tasks(issues):
+    """Return all tasks blocked by cycles, including downstream dependents."""
+    graph = {i["number"]: dependency_numbers(i.get("body"))
+             for i in issues if i.get("state") == "open" and "pull_request" not in i}
+    sorter = TopologicalSorter({n: sorted(deps & graph.keys()) for n, deps in sorted(graph.items())})
+    try:
+        sorter.prepare()
+    except CycleError:
+        pass
+    remaining = set(graph)
+    while sorter.is_active():
+        ready = sorter.get_ready()
+        remaining.difference_update(ready)
+        sorter.done(*ready)
+    return tuple(sorted(remaining))
+
 def allowed_paths(body):
     line = next((row.partition(":")[2].strip() for row in (body or "").splitlines()
                  if row.startswith("Agent allowed files:")), "")
@@ -96,6 +112,9 @@ def main():
         cycle = dependency_cycle(issues)
         if cycle:
             summary.append("- Dependency cycle: " + " -> ".join("#" + str(n) for n in cycle))
+        blocked = cycle_blocked_tasks(issues)
+        if blocked:
+            summary.append("- Cycle-blocked tasks (including dependents): " + ", ".join("#" + str(n) for n in blocked))
         summary.append("")
     output = os.environ.get("GITHUB_STEP_SUMMARY")
     if output:
