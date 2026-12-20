@@ -20,4 +20,6 @@ def diversity_report(samples):
     return {"sample_count": len(samples), "unique_count": len(signatures),
             "duplicate_count": len(samples) - len(signatures),
             "largest_group": max(signatures.values()),
+            "duplicate_group_count": sum(count > 1 for count in signatures.values()),
+            "singleton_count": sum(count == 1 for count in signatures.values()),
             "promotion_authorized": False}
