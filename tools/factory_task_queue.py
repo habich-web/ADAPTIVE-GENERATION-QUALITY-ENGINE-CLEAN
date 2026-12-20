@@ -19,6 +19,18 @@ def github_json(url):
     with urllib.request.urlopen(request, timeout=20) as response:
         return json.load(response)
 
+def github_pages(url):
+    """Fail closed if a bounded scan cannot establish completeness."""
+    rows = []
+    for page in range(1, 21):
+        batch = github_json(url + "&page=" + str(page))
+        if not isinstance(batch, list) or len(batch) > 100:
+            raise ValueError("Invalid GitHub page")
+        rows.extend(batch)
+        if len(batch) < 100:
+            return rows
+    raise ValueError("Queue scan exceeds page budget")
+
 def issue_priority(issue):
     labels = {item["name"].lower() for item in issue.get("labels", [])}
     match = re.match(r"P([0-3]):", issue.get("title", "").upper())
@@ -71,8 +83,8 @@ def main():
                "Read-only ranking: this workflow does not start an AI coder, assign issues, edit code, or merge PRs.", ""]
     for repo in REPOSITORIES:
         root = "https://api.github.com/repos/" + repo
-        issues = github_json(root + "/issues?state=open&per_page=100")
-        pulls = github_json(root + "/pulls?state=all&per_page=100")
+        issues = github_pages(root + "/issues?state=open&per_page=100")
+        pulls = github_pages(root + "/pulls?state=open&per_page=100")
         issue, status = select_one(repo, issues, pulls)
         summary.extend(["### " + repo, ""])
         if issue:
