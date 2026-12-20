@@ -76,6 +76,10 @@ class FactoryEventEvidenceTests(unittest.TestCase):
         self.evidence["workflow_run"]["pull_requests"][0]["base"]["sha"] = "c" * 40
         self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
 
+    def test_duplicate_matching_association_is_rejected(self):
+        self.evidence["workflow_run"]["pull_requests"] *= 2
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
     def test_missing_pull_request_association_is_rejected(self):
         self.evidence["workflow_run"]["pull_requests"] = []
         self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
