@@ -23,6 +23,7 @@ def replay_identity(manifest):
     if type(events) is not list or len(events) > MAX_EVENTS:
         return None
     previous = -1
+    held = set()
     for event in events:
         if type(event) is not dict or set(event) != {"frame", "action", "pressed"}:
             return None
@@ -31,5 +32,13 @@ def replay_identity(manifest):
             return None
         if type(action) is not str or action not in ACTIONS or type(pressed) is not bool:
             return None
+        if pressed:
+            if action in held:
+                return None
+            held.add(action)
+        else:
+            if action not in held:
+                return None
+            held.remove(action)
         previous = frame
     return digest(manifest)
