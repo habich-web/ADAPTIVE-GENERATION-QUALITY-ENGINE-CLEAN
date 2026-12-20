@@ -10,6 +10,15 @@ class QueueTests(unittest.TestCase):
                 "labels": [{"name": x} for x in (labels or ["agent-ready"])],
                 "body": body, "html_url": "https://example.test/" + str(number)}
 
+    def test_external_blocker_summary(self):
+        from tools.factory_task_queue import external_blocked_tasks
+        issues = [self.issue(3, body="Dependencies: owner/repo#7"),
+                  self.issue(1, body="Dependencies: #7"),
+                  self.issue(2, body="Depends on: owner/repo#8")]
+        self.assertEqual(external_blocked_tasks(issues), (2, 3))
+        issues[0]["state"] = "closed"
+        self.assertEqual(external_blocked_tasks(issues), (2,))
+
     def test_priority_uses_title(self):
         self.assertEqual(issue_priority(self.issue(2, "P0: urgent")), 0)
         self.assertEqual(issue_priority(self.issue(3, "P2: later")), 2)
