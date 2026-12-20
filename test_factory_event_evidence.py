@@ -36,6 +36,19 @@ class FactoryEventEvidenceTests(unittest.TestCase):
     def test_exact_event_evidence_passes_without_authorizing_promotion(self):
         self.assertEqual(self.assess(), {"status": "PASS", "promotion_authorized": False})
 
+    def test_reconciled_identity_guards(self):
+        for name in ("", " ", "\t"):
+            self.assertEqual(assess_event(self.factory, self.head, self.base, self.evidence, [name])["status"], "NOT_VERIFIED")
+        association = self.evidence["workflow_run"]["pull_requests"][0]
+        association["number"] = 159.0
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+        association["number"] = 159
+        self.evidence["artifact"]["workflow_run_id"] = 5001.0
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+        self.evidence["artifact"]["workflow_run_id"] = 5001
+        self.evidence["workflow_run"]["pull_requests"] *= 2
+        self.assertEqual(self.assess()["status"], "NOT_VERIFIED")
+
     def test_stale_head_is_rejected(self):
         self.evidence["workflow_run"]["head_sha"] = "c" * 40
         self.assertEqual(self.assess()["status"], "NOT_VERIFIED")

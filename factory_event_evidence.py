@@ -25,7 +25,7 @@ def assess_event(factory, head, base, evidence, required_checks):
             return result
         if not isinstance(required_checks, (list, tuple)) or not required_checks:
             return result
-        if any(not isinstance(name, str) or not name for name in required_checks):
+        if any(not isinstance(name, str) or not name.strip() for name in required_checks):
             return result
         if len(set(required_checks)) != len(required_checks):
             return result
@@ -60,15 +60,16 @@ def assess_event(factory, head, base, evidence, required_checks):
             return result
         if event == "pull_request":
             associations = run.get("pull_requests")
-            if not isinstance(associations, list) or not any(
+            if not isinstance(associations, list) or sum(
                     isinstance(item, dict)
+                    and type(item.get("number")) is int
                     and item.get("number") == pr_number
                     and isinstance(item.get("head"), dict)
                     and item["head"].get("sha") == head
                     and isinstance(item.get("base"), dict)
                     and item["base"].get("sha") == base
                     and item["base"].get("ref") == "main"
-                    for item in associations):
+                    for item in associations) != 1:
                 return result
 
         artifact = evidence.get("artifact")
@@ -79,6 +80,7 @@ def assess_event(factory, head, base, evidence, required_checks):
                 or artifact.get("expired") is not False
                 or type(artifact.get("size_in_bytes")) is not int
                 or artifact["size_in_bytes"] <= 0
+                or type(artifact.get("workflow_run_id")) is not int
                 or artifact.get("workflow_run_id") != run["id"]):
             return result
 
@@ -96,7 +98,7 @@ def assess_event(factory, head, base, evidence, required_checks):
             if not isinstance(check, dict):
                 return result
             name = check.get("name")
-            if not isinstance(name, str) or name in observed or check.get("head") != head:
+            if not isinstance(name, str) or not name.strip() or name in observed or check.get("head") != head:
                 return result
             conclusion = check.get("conclusion")
             if conclusion not in ("success", "failure", "cancelled", "skipped"):
