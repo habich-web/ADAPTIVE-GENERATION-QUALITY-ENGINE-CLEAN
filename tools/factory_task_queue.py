@@ -22,10 +22,16 @@ def github_json(url):
 def github_pages(url):
     """Fail closed if a bounded scan cannot establish completeness."""
     rows = []
+    seen = set()
     for page in range(1, 21):
         batch = github_json(url + "&page=" + str(page))
         if not isinstance(batch, list) or len(batch) > 100:
             raise ValueError("Invalid GitHub page")
+        for row in batch:
+            number = row.get('number') if isinstance(row, dict) else None
+            if type(number) is not int or number <= 0 or number in seen:
+                raise ValueError('Invalid or repeated GitHub item; queue scan inconsistent')
+            seen.add(number)
         rows.extend(batch)
         if len(batch) < 100:
             return rows
