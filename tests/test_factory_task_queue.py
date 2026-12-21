@@ -12,13 +12,22 @@ class QueueTests(unittest.TestCase):
 
     def test_changed_path_overlap(self):
         from tools.factory_task_queue import changed_path_overlap
-        pulls = [{"number": n, "state": "open"} for n in (1, 2, 3)]
+        pulls = [{"number": n, "state": "open", "head": {"sha": "head"},
+                  "base": {"sha": "base"}} for n in (1, 2, 3)]
         def get(url):
             if "/3/" in url:
                 raise OSError("unavailable")
+            if "/files?" not in url:
+                return {"state": "open", "head": {"sha": "head"}, "base": {"sha": "base"}}
             return [{"filename": "src/a.cpp"}]
         self.assertEqual(changed_path_overlap("https://example.test", pulls, get),
                          ((("src/a.cpp", (1, 2)),), (3,)))
+        def changed(url):
+            if "/files?" not in url:
+                return {"state": "open", "head": {"sha": "new"}, "base": {"sha": "base"}}
+            return get(url)
+        self.assertEqual(changed_path_overlap("https://example.test", pulls, changed),
+                         ((), (1, 2, 3)))
         def full(url):
             return [{"filename": str(i)} for i in range(100)]
         self.assertEqual(changed_path_overlap("https://example.test", pulls, full),
