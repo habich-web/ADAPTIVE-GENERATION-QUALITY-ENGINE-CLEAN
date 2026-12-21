@@ -31,3 +31,22 @@ def cue_coverage(required, available, visual_alternatives):
     return {"missing_audio": sorted(required - available),
             "missing_visual": sorted(required - visual_alternatives),
             "promotion_authorized": False}
+
+
+def measure_loop_transition(tail, head, sample_rate):
+    """Describe the splice between two PCM segments without judging audibility."""
+    for segment in (tail, head):
+        if not isinstance(segment, (list, tuple)) or len(segment) < 2:
+            raise ValueError("Loop transition needs two samples on each side")
+        measure_pcm(segment, sample_rate)
+    seam_step = head[0] - tail[-1]
+    incoming_step = tail[-1] - tail[-2]
+    outgoing_step = head[1] - head[0]
+    return {"sample_rate": sample_rate,
+            "seam_amplitude_delta": abs(seam_step),
+            "incoming_step": incoming_step,
+            "outgoing_step": outgoing_step,
+            "seam_step_deviation": max(abs(seam_step - incoming_step),
+                                       abs(outgoing_step - seam_step)),
+            "listening_quality": "NOT_VERIFIED",
+            "promotion_authorized": False}
