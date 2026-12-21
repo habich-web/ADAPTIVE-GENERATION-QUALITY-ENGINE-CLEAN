@@ -68,6 +68,22 @@ class QueueTests(unittest.TestCase):
         self.assertIsNone(selected)
         self.assertTrue(status.startswith("paused"))
 
+    def test_active_writer_diagnostic_is_sorted_and_preserves_pause(self):
+        issues = [self.issue(1)]
+        pulls = [
+            {"number": 9, "state": "open", "head": {"ref": "fps-agent/issue-9"}},
+            {"number": 3, "state": "open", "head": {"ref": "multi-agent/issue-3"}},
+            {"number": 2, "state": "closed", "head": {"ref": "gemini/issue-2"}},
+            {"number": 4, "state": "open", "head": {"ref": "fix/manual"}},
+        ]
+        for order in (pulls, list(reversed(pulls))):
+            selected, status = select_one("repo", issues, order)
+            self.assertIsNone(selected)
+            self.assertEqual(status, "paused: an agent PR is already open (2 active): #3, #9")
+        selected, status = select_one("repo", issues, pulls[2:])
+        self.assertEqual(selected["number"], 1)
+        self.assertEqual(status, "eligible")
+
     def test_dependency_cycle_diagnostic(self):
         issues = [self.issue(1, body="Dependencies: #2"), self.issue(2, body="Dependencies: #1")]
         cycle = dependency_cycle(issues)
