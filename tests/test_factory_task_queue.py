@@ -56,6 +56,16 @@ class QueueTests(unittest.TestCase):
         pulls[0]["state"] = "closed"
         self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 1)
 
+    def test_manual_branch_task_reference_prevents_duplicate_selection(self):
+        issues = [self.issue(1, "P0: urgent"), self.issue(2)]
+        pull = {"state": "open", "head": {"ref": "fix/issue-1-renderer"}}
+        self.assertEqual(select_one("repo", issues, [pull])[0]["number"], 2)
+        pull["head"]["ref"] = "fix/notissue-1-renderer"
+        self.assertEqual(select_one("repo", issues, [pull])[0]["number"], 1)
+        pull["head"]["ref"] = "fix/issue-1-renderer"
+        pull["state"] = "closed"
+        self.assertEqual(select_one("repo", issues, [pull])[0]["number"], 1)
+
     def test_multiple_local_links(self):
         issues = [self.issue(1), self.issue(2), self.issue(3)]
         pulls = [{"state": "open", "body": "Refs #1, #2", "head": {"ref": "fix/manual"}}]
