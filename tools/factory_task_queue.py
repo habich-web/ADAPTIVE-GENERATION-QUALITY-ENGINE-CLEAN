@@ -120,6 +120,22 @@ def shared_open_task_references(pulls):
                  if len(numbers) > 1)
 
 
+def shared_declared_paths(issues, pulls):
+    """Advisory only: exact declared paths of tasks linked to distinct open PRs."""
+    scopes = {i["number"]: allowed_paths(i.get("body")) for i in issues
+              if i.get("state") == "open" and "pull_request" not in i}
+    by_path = {}
+    for pull in pulls:
+        number = pull.get("number")
+        if type(number) is not int or number <= 0:
+            continue
+        for task in linked_open_tasks([pull]):
+            for path in scopes.get(task, ()):
+                by_path.setdefault(path, set()).add(number)
+    return tuple((path, tuple(sorted(numbers))) for path, numbers in sorted(by_path.items())
+                 if len(numbers) > 1)
+
+
 def external_blocked_tasks(issues):
     """Report external dependency blockers without assigning or modifying work."""
     return tuple(sorted(i["number"] for i in issues
@@ -175,6 +191,10 @@ def main():
             summary.append(f"- REVIEW shared task #{task}: " +
                            ", ".join(f"#{n}" for n in candidates) +
                            " (advisory; verify whether changes overlap)")
+        for path, candidates in shared_declared_paths(issues, pulls):
+            summary.append("- REVIEW shared declared path " + path + ": " +
+                           ", ".join(f"#{n}" for n in candidates) +
+                           " (advisory; actual changed files not verified)")
         external = external_blocked_tasks(issues)
         if external:
             summary.append("- External dependencies not verified: " + ", ".join("#" + str(n) for n in external))
