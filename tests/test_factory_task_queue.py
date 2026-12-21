@@ -10,6 +10,20 @@ class QueueTests(unittest.TestCase):
                 "labels": [{"name": x} for x in (labels or ["agent-ready"])],
                 "body": body, "html_url": "https://example.test/" + str(number)}
 
+    def test_changed_path_overlap(self):
+        from tools.factory_task_queue import changed_path_overlap
+        pulls = [{"number": n, "state": "open"} for n in (1, 2, 3)]
+        def get(url):
+            if "/3/" in url:
+                raise OSError("unavailable")
+            return [{"filename": "src/a.cpp"}]
+        self.assertEqual(changed_path_overlap("https://example.test", pulls, get),
+                         ((("src/a.cpp", (1, 2)),), (3,)))
+        def full(url):
+            return [{"filename": str(i)} for i in range(100)]
+        self.assertEqual(changed_path_overlap("https://example.test", pulls, full),
+                         ((), (1, 2, 3)))
+
     def test_external_blocker_summary(self):
         from tools.factory_task_queue import external_blocked_tasks
         issues = [self.issue(3, body="Dependencies: owner/repo#7"),
