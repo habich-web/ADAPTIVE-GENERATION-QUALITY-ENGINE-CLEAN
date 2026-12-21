@@ -112,10 +112,15 @@ def external_blocked_tasks(issues):
                         and has_external_dependency(i.get("body"))))
 
 def select_one(repo, issues, pulls):
-    active = any(p.get("state") == "open" and
-                 p.get("head", {}).get("ref", "").startswith(WRITER_PREFIXES) for p in pulls)
+    active = [p for p in pulls if p.get("state") == "open" and
+              p.get("head", {}).get("ref", "").startswith(WRITER_PREFIXES)]
     if active:
-        return None, "paused: an agent PR is already open"
+        numbers = sorted({p["number"] for p in active
+                          if type(p.get("number")) is int and p["number"] > 0})
+        detail = f" ({len(active)} active)"
+        if numbers:
+            detail += ": " + ", ".join(f"#{n}" for n in numbers)
+        return None, "paused: an agent PR is already open" + detail
     open_numbers = {i["number"] for i in issues
                     if i.get("state") == "open" and "pull_request" not in i}
     linked = linked_open_tasks(pulls)
