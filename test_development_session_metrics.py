@@ -37,6 +37,50 @@ class DevelopmentSessionMetricsTests(unittest.TestCase):
             with self.subTest(row=row), self.assertRaises(ValueError):
                 summarize([row])
 
+    def failed_run(self, run_id, **overrides):
+        row = run(run_id, "failed")
+        row["failure"] = dict(factory="fps", candidate=179, head_sha="a"*40,
+                              base_sha="b"*40, check="windows-checkout",
+                              reason="checkout_identity_mismatch")
+        row["failure"].update(overrides)
+        return row
+
+    def test_repeat_failure_is_advisory_and_deduplicated(self):
+        first = self.failed_run("a")
+        second = self.failed_run("b")
+        result = summarize([second, first, first, run("c", "failed")])
+        self.assertEqual(result["unclassified_failed_runs"], 1)
+        self.assertEqual(len(result["failure_groups"]), 1)
+        self.assertEqual(result["failure_groups"][0]["failed_runs"], 2)
+        self.assertEqual(result["failure_groups"][0]["advisory"], "REVIEW_BEFORE_RETRY")
+        self.assertFalse(result["retry_policy_authorized"])
+        self.assertEqual(result, summarize([first, second, run("c", "failed")]))
+
+    def test_different_candidate_or_revision_is_not_same_failure(self):
+        rows = [self.failed_run("a"), self.failed_run("b", base_sha="c"*40),
+                self.failed_run("c", head_sha="d"*40),
+                self.failed_run("d", candidate=180),
+                self.failed_run("e", check="ctest"),
+                self.failed_run("f", reason="artifact_missing"),
+                self.failed_run("g", factory="platform")]
+        groups = summarize(rows)["failure_groups"]
+        self.assertEqual(len(groups), 7)
+        self.assertTrue(all(x["advisory"] == "FIRST_FAILURE" for x in groups))
+
+    def test_duplicate_run_with_conflicting_failure_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "conflicting duplicate"):
+            summarize([self.failed_run("a"), self.failed_run("a", reason="timeout")])
+
+    def test_invalid_failure_metadata(self):
+        for fields in ({"head_sha":"abc"}, {"candidate":True}, {"factory":"unknown"},
+                       {"check":"raw error log"}, {"reason":"unknown"}, {"log":"not allowed"}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                summarize([self.failed_run("a", **fields)])
+        row = self.failed_run("a")
+        row["recorded_status"] = "completed"
+        with self.assertRaises(ValueError):
+            summarize([row])
+
     def test_empty_export(self):
         result = summarize([])
         self.assertEqual(result["unique_runs"], 0)

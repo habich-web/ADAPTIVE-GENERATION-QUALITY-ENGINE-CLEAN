@@ -2,10 +2,14 @@
 
 Offline and read-only: accepts record metadata, never fetches an account,
 reads conversation text, determines merge eligibility, or promotes work.
+Optional failure metadata is caller-classified, not inferred from raw logs.
+Use a distinct stable ID for each attempt (for example workflow-run:attempt),
+so repeated exports deduplicate without collapsing separate attempts.
 """
 import argparse
 from datetime import datetime
 import json
+import re
 from pathlib import Path
 
 STATUSES = ("completed", "failed", "no_update", "in_progress")
@@ -20,11 +24,40 @@ def _timestamp(value):
     return stamp
 
 
+FAILURE_REASONS = ("checkout_identity_mismatch", "build_failed", "test_failed",
+                   "artifact_missing", "permission_denied", "rate_limit",
+                   "timeout", "dependency_unavailable", "other")
+
+
+def _failure_key(record, status):
+    if "failure" not in record:
+        return None
+    failure = record["failure"]
+    if status != "failed" or type(failure) is not dict or set(failure) != {
+        "factory", "candidate", "head_sha", "base_sha", "check", "reason"
+    }:
+        raise ValueError("invalid failure metadata")
+    factory, candidate = failure["factory"], failure["candidate"]
+    if factory not in ("fps", "platform", "agqe") or type(candidate) is not int or not 1 <= candidate <= 2**31 - 1:
+        raise ValueError("invalid failure candidate")
+    for field in ("head_sha", "base_sha"):
+        if not isinstance(failure[field], str) or not re.fullmatch(r"[a-f0-9]{40}", failure[field]):
+            raise ValueError("invalid failure SHA")
+    check = failure["check"]
+    if not isinstance(check, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", check):
+        raise ValueError("invalid stable check identifier")
+    if failure["reason"] not in FAILURE_REASONS:
+        raise ValueError("invalid failure reason")
+    return (factory, candidate, failure["head_sha"], failure["base_sha"], check, failure["reason"])
+
+
 def summarize(records):
     if not isinstance(records, list):
         raise ValueError("expected list of run records")
     seen = {}
     counts = dict.fromkeys(STATUSES, 0)
+    failure_counts = {}
+    unclassified_failures = 0
     elapsed = 0.0
     timed = 0
     for record in records:
@@ -42,13 +75,19 @@ def summarize(records):
                 raise ValueError("in-progress run has completion time")
         elif end is None or end < start:
             raise ValueError("terminal run needs nonnegative elapsed time")
-        identity = (status, start, end)
+        failure_key = _failure_key(record, status)
+        identity = (status, start, end, failure_key)
         if run_id in seen:
             if seen[run_id] != identity:
                 raise ValueError("conflicting duplicate run identity")
             continue
         seen[run_id] = identity
         counts[status] += 1
+        if status == "failed":
+            if failure_key is None:
+                unclassified_failures += 1
+            else:
+                failure_counts[failure_key] = failure_counts.get(failure_key, 0) + 1
         if end is not None:
             elapsed += (end - start).total_seconds()
             timed += 1
@@ -57,6 +96,13 @@ def summarize(records):
         "status_counts": counts,
         "timed_terminal_runs": timed,
         "recorded_execution_seconds": round(elapsed, 6),
+        "unclassified_failed_runs": unclassified_failures,
+        "failure_groups": [
+            dict(zip(("factory", "candidate", "head_sha", "base_sha", "check", "reason"), key),
+                 failed_runs=count, advisory="REVIEW_BEFORE_RETRY" if count >= 2 else "FIRST_FAILURE")
+            for key, count in sorted(failure_counts.items())
+        ],
+        "retry_policy_authorized": False,
         "coding_productivity": "NOT_VERIFIED",
         "merge_productivity": "NOT_VERIFIED",
     }
