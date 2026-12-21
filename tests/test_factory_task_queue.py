@@ -66,6 +66,19 @@ class QueueTests(unittest.TestCase):
         pull["state"] = "closed"
         self.assertEqual(select_one("repo", issues, [pull])[0]["number"], 1)
 
+    def test_shared_declared_paths_advisory(self):
+        from tools.factory_task_queue import shared_declared_paths
+        issues = [self.issue(1, body="Agent allowed files: src/a.cpp, src/b.cpp"),
+                  self.issue(2, body="Agent allowed files: src/a.cpp"),
+                  self.issue(3, body="Agent allowed files: src/b.cpp")]
+        pulls = [{"number": 12, "state": "open", "body": "Refs #1"},
+                 {"number": 5, "state": "open", "head": {"ref": "fix/issue-2"}},
+                 {"number": 9, "state": "closed", "body": "Refs #3"}]
+        expected = (("src/a.cpp", (5, 12)),)
+        self.assertEqual(shared_declared_paths(issues, pulls), expected)
+        self.assertEqual(shared_declared_paths(issues, list(reversed(pulls))), expected)
+        self.assertEqual(shared_declared_paths(issues, pulls[:1]), ())
+
     def test_multiple_local_links(self):
         issues = [self.issue(1), self.issue(2), self.issue(3)]
         pulls = [{"state": "open", "body": "Refs #1, #2", "head": {"ref": "fix/manual"}}]
