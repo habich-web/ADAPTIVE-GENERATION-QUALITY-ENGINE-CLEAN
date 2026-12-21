@@ -136,6 +136,37 @@ def shared_declared_paths(issues, pulls):
                  if len(numbers) > 1)
 
 
+def changed_path_overlap(root, pulls, get=github_json):
+    """Bounded advisory scan; incomplete PRs are explicitly reported."""
+    by_path, incomplete = {}, []
+    for pull in pulls:
+        n = pull.get("number")
+        if pull.get("state") != "open" or type(n) is not int or n <= 0:
+            continue
+        paths = set()
+        try:
+            for page in range(1, 4):
+                rows = get(f"{root}/pulls/{n}/files?per_page=100&page={page}")
+                if not isinstance(rows, list) or len(rows) > 100:
+                    raise ValueError("Invalid file page")
+                for row in rows:
+                    path = row["filename"]
+                    if not isinstance(path, str) or not path or path in paths:
+                        raise ValueError("Invalid or repeated filename")
+                    paths.add(path)
+                if len(rows) < 100:
+                    break
+            else:
+                raise ValueError("File scan budget exceeded")
+        except (OSError, ValueError, KeyError, TypeError):
+            incomplete.append(n)
+            continue
+        for path in paths:
+            by_path.setdefault(path, set()).add(n)
+    return (tuple((p, tuple(sorted(ns))) for p, ns in sorted(by_path.items()) if len(ns) > 1),
+            tuple(sorted(set(incomplete))))
+
+
 def external_blocked_tasks(issues):
     """Report external dependency blockers without assigning or modifying work."""
     return tuple(sorted(i["number"] for i in issues
@@ -195,6 +226,13 @@ def main():
             summary.append("- REVIEW shared declared path " + path + ": " +
                            ", ".join(f"#{n}" for n in candidates) +
                            " (advisory; actual changed files not verified)")
+        overlaps, incomplete = changed_path_overlap(root, pulls)
+        for path, candidates in overlaps:
+            summary.append("- REVIEW shared changed file " + path + ": " +
+                           ", ".join(f"#{n}" for n in candidates))
+        if incomplete:
+            summary.append("- Changed-file scan NOT VERIFIED: " +
+                           ", ".join(f"#{n}" for n in incomplete))
         external = external_blocked_tasks(issues)
         if external:
             summary.append("- External dependencies not verified: " + ", ".join("#" + str(n) for n in external))
