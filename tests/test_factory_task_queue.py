@@ -197,5 +197,21 @@ class QueueTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "repeated"):
                 github_pages("https://example.test/issues?per_page=100")
 
+    def test_rename_source_overlap_and_missing_source(self):
+        from tools.factory_task_queue import changed_path_overlap
+        pulls = [{"number": n, "state": "open", "head": {"sha": "h"}, "base": {"sha": "b"}} for n in (1, 2)]
+        def get(url):
+            if "/files?" not in url:
+                return pulls[int(url.rsplit("/", 1)[1])-1]
+            if "/1/files?" in url:
+                return [{"filename": "new.cpp", "status": "renamed", "previous_filename": "old.cpp"}]
+            return [{"filename": "old.cpp", "status": "modified"}]
+        self.assertEqual(changed_path_overlap("root", pulls, get), ((("old.cpp", (1, 2)),), ()))
+        def malformed(url):
+            if "/1/files?" in url:
+                return [{"filename": "new.cpp", "status": "renamed"}]
+            return get(url)
+        self.assertEqual(changed_path_overlap("root", pulls, malformed), ((), (1,)))
+
 if __name__ == "__main__":
     unittest.main()
