@@ -17,7 +17,8 @@ def validate_vbo_report(report, expected_executable_sha256):
             or not re.fullmatch(r"[a-f0-9]{64}", expected_executable_sha256)
             or report.get("executable_sha256") != expected_executable_sha256):
         raise ValueError("executable identity mismatch")
-    if (report.get("cache_order") != ORDER or report.get("frames_per_run") != FRAMES
+    if (report.get("cache_order") != ORDER or type(report.get("frames_per_run")) is not int
+            or report.get("frames_per_run") != FRAMES
             or report.get("mode") != "fixed camera, rendering only"
             or report.get("status") != "NOT_VERIFIED"
             or report.get("visual_equivalence_verified") is not False

@@ -34,6 +34,12 @@ class VboReportTests(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):
                 r=fixture();r[key]=value;validate_vbo_report(r,SHA)
 
+    def test_rejects_noninteger_frame_count(self):
+        for value in (360.0, True, "360", None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                r = fixture(); r["frames_per_run"] = value
+                validate_vbo_report(r, SHA)
+
     def test_gpu_fallbacks_preserved(self):
         r=fixture();r["gpu_telemetry"][1]["fallbacks"]=3
         self.assertEqual(validate_vbo_report(r,SHA)["gpu_fallbacks"],3)
