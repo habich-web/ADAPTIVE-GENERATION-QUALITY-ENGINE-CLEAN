@@ -10,7 +10,7 @@ REPOSITORIES = ("habich-web/RETRO-PLATFORM-FACTORY", "habich-web/RETRO-FPS-FACTO
                 "habich-web/ADAPTIVE-GENERATION-QUALITY-ENGINE-CLEAN")
 BLOCKING = {"blocked", "needs-human", "do-not-merge"}
 READY = {"agent-ready", "good first issue"}
-WRITER_PREFIXES = ("multi-agent/issue-", "gemini/issue-", "fps-cpp-agent/issue-", "fps-agent/issue-")
+WRITER_PREFIXES = ("agent/issue-", "multi-agent/issue-", "gemini/issue-", "fps-cpp-agent/issue-", "fps-agent/issue-")
 
 def github_json(url):
     request = urllib.request.Request(url, headers={
@@ -105,6 +105,19 @@ def linked_open_tasks(pulls):
             linked.update(int(number) for number in re.findall(r"#([1-9][0-9]*)", match.group(1)))
     return linked
 
+def shared_open_task_references(pulls):
+    """Advisory: group distinct open PRs referencing the same local issue."""
+    by_issue = {}
+    for pull in pulls:
+        number = pull.get("number")
+        if type(number) is not int or number <= 0:
+            continue
+        for issue in linked_open_tasks([pull]):
+            by_issue.setdefault(issue, set()).add(number)
+    return tuple((issue, tuple(sorted(numbers))) for issue, numbers in sorted(by_issue.items())
+                 if len(numbers) > 1)
+
+
 def external_blocked_tasks(issues):
     """Report external dependency blockers without assigning or modifying work."""
     return tuple(sorted(i["number"] for i in issues
@@ -156,6 +169,10 @@ def main():
                            issue["title"] + " — allowed paths: " + paths)
         else:
             summary.append("- WAIT: " + status)
+        for task, candidates in shared_open_task_references(pulls):
+            summary.append(f"- REVIEW shared task #{task}: " +
+                           ", ".join(f"#{n}" for n in candidates) +
+                           " (advisory; verify whether changes overlap)")
         external = external_blocked_tasks(issues)
         if external:
             summary.append("- External dependencies not verified: " + ", ".join("#" + str(n) for n in external))
