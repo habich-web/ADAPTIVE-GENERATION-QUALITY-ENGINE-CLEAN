@@ -61,6 +61,31 @@ class QueueTests(unittest.TestCase):
         pulls = [{"state": "open", "body": "Refs #1, #2", "head": {"ref": "fix/manual"}}]
         self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 3)
 
+    def test_shared_task_reference_advisory_is_deterministic(self):
+        from tools.factory_task_queue import shared_open_task_references
+        pulls = [
+            {"number": 12, "state": "open", "body": "Refs #4, #5\nRefs #4"},
+            {"number": 3, "state": "open", "body": "Fixes #4"},
+            {"number": 8, "state": "closed", "body": "Refs #4"},
+            {"number": 6, "state": "open", "body": "Refs other/repo#4"},
+            {"number": 7, "state": "open", "body": "Refs #5, #5"},
+        ]
+        expected = ((4, (3, 12)), (5, (7, 12)))
+        self.assertEqual(shared_open_task_references(pulls), expected)
+        self.assertEqual(shared_open_task_references(list(reversed(pulls))), expected)
+        self.assertEqual(shared_open_task_references(pulls[:1]), ())
+
+    def test_shared_task_reference_is_rendered_without_new_api_requests(self):
+        from tools.factory_task_queue import main
+        pulls = [{"number": n, "state": "open", "body": "Refs #4"} for n in (12, 3)]
+        with patch("tools.factory_task_queue.REPOSITORIES", ("owner/repo",)), \
+             patch("tools.factory_task_queue.github_pages", side_effect=[[], pulls]) as pages, \
+             patch.dict("os.environ", {}, clear=True), patch("builtins.print") as output:
+            main()
+        self.assertEqual(pages.call_count, 2)
+        self.assertIn("REVIEW shared task #4: #3, #12 (advisory; verify whether changes overlap)",
+                      output.call_args.args[0])
+
     def test_active_writer_pauses_queue(self):
         issues = [self.issue(1)]
         pulls = [{"state": "open", "head": {"ref": "fps-cpp-agent/issue-1-123"}}]
