@@ -143,7 +143,7 @@ def changed_path_overlap(root, pulls, get=github_json):
         n = pull.get("number")
         if pull.get("state") != "open" or type(n) is not int or n <= 0:
             continue
-        paths = set()
+        paths, filenames = set(), set()
         try:
             for page in range(1, 4):
                 rows = get(f"{root}/pulls/{n}/files?per_page=100&page={page}")
@@ -151,9 +151,15 @@ def changed_path_overlap(root, pulls, get=github_json):
                     raise ValueError("Invalid file page")
                 for row in rows:
                     path = row["filename"]
-                    if not isinstance(path, str) or not path or path in paths:
+                    if not isinstance(path, str) or not path or path in filenames:
                         raise ValueError("Invalid or repeated filename")
+                    filenames.add(path)
                     paths.add(path)
+                    if row.get("status") == "renamed":
+                        previous = row.get("previous_filename")
+                        if not isinstance(previous, str) or not previous or previous == path:
+                            raise ValueError("Invalid rename source")
+                        paths.add(previous)
                 if len(rows) < 100:
                     break
             else:
