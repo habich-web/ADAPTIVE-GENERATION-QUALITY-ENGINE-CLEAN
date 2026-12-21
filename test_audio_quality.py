@@ -1,5 +1,7 @@
 import unittest
-from audio_quality import measure_pcm, cue_coverage, measure_loop_transition
+import copy
+import json
+from audio_quality import measure_pcm, cue_coverage, measure_loop_transition, validate_instrument_manifest
 
 class AudioQualityTests(unittest.TestCase):
     def test_silence(self):
@@ -54,3 +56,58 @@ class AudioQualityTests(unittest.TestCase):
                                  ([0, 0], [0, 0], 0), ([True, 0], [0, 0], 8000)):
             with self.subTest(tail=tail, head=head, rate=rate), self.assertRaises(ValueError):
                 measure_loop_transition(tail, head, rate)
+
+    def instrument_manifest(self):
+        recipe = {"id": "lead", "provenance": "original-procedural",
+                  "oscillator": "triangle", "frequency_hz": 440, "gain": .5,
+                  "envelope": {"attack_s": .01, "decay_s": .2,
+                               "sustain": .5, "release_s": .1}}
+        return {"schema_version": 1, "seed": 42,
+                "instruments": [recipe, dict(recipe, id="bass", frequency_hz=110)]}
+
+    def test_instrument_manifest_canonical_order(self):
+        manifest = self.instrument_manifest()
+        result = validate_instrument_manifest(manifest)
+        manifest["instruments"].reverse()
+        manifest["instruments"][0] = dict(reversed(list(manifest["instruments"][0].items())))
+        manifest["instruments"][0]["frequency_hz"] = 110.0
+        self.assertEqual(json.dumps(result), json.dumps(validate_instrument_manifest(manifest)))
+        self.assertEqual([x["id"] for x in result["instruments"]], ["bass", "lead"])
+        self.assertFalse(result["promotion_authorized"])
+        self.assertEqual(result["listening_quality"], "NOT_VERIFIED")
+
+    def test_invalid_instrument_recipes(self):
+        for key, value in (("id", "bass"), ("id", "bad/id"), ("id", "é"),
+                           ("gain", True), ("gain", float("nan")), ("gain", 1.01),
+                           ("frequency_hz", 10**400), ("frequency_hz", float("inf")),
+                           ("frequency_hz", 19), ("oscillator", "external"),
+                           ("provenance", "unknown"), ("envelope", {"sustain": .5})):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                manifest = self.instrument_manifest()
+                manifest["instruments"][0][key] = value
+                validate_instrument_manifest(manifest)
+        for key, value in (("sustain", -.01), ("release_s", 11), ("attack_s", float("nan"))):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                manifest = self.instrument_manifest()
+                manifest["instruments"][0]["envelope"][key] = value
+                validate_instrument_manifest(manifest)
+
+    def test_instrument_manifest_rejects_unknown_fields_and_invalid_seed(self):
+        for key, value in (("seed", True), ("seed", -1), ("seed", 2**32),
+                           ("schema_version", True), ("schema_version", 2),
+                           ("instruments", []), ("unexpected", True)):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                manifest = self.instrument_manifest()
+                manifest[key] = value
+                validate_instrument_manifest(manifest)
+        manifest = self.instrument_manifest()
+        manifest["instruments"][0]["extra"] = "not accepted"
+        with self.assertRaises(ValueError):
+            validate_instrument_manifest(manifest)
+
+    def test_instrument_manifest_does_not_mutate_input(self):
+        manifest = self.instrument_manifest()
+        before = copy.deepcopy(manifest)
+        result = validate_instrument_manifest(manifest)
+        result["instruments"][0]["envelope"]["sustain"] = .9
+        self.assertEqual(manifest, before)
