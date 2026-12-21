@@ -101,6 +101,8 @@ def linked_open_tasks(pulls):
     for pull in pulls:
         if pull.get("state") != "open":
             continue
+        ref = (pull.get("head") or {}).get("ref") or ""
+        linked.update(int(n) for n in re.findall(r"(?:^|/)issue-([1-9][0-9]*)(?=$|[-/])", ref))
         for match in re.finditer(r"(?im)^[ \t]*(?:refs|fixes|closes|resolves|addresses)[ \t]+(#[1-9][0-9]*(?:[ \t]*,[ \t]*#[1-9][0-9]*)*)\b", pull.get("body") or ""):
             linked.update(int(number) for number in re.findall(r"#([1-9][0-9]*)", match.group(1)))
     return linked
