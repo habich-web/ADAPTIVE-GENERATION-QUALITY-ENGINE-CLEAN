@@ -93,6 +93,15 @@ class QueueTests(unittest.TestCase):
         self.assertIsNone(selected)
         self.assertTrue(status.startswith("paused"))
 
+    def test_contract_named_agent_branch_pauses_until_closed(self):
+        issues = [self.issue(1)]
+        pulls = [{"number": 270, "state": "open", "head": {"ref": "agent/issue-57-chrome-pointer-cancellation"}}]
+        selected, status = select_one("repo", issues, pulls)
+        self.assertIsNone(selected)
+        self.assertEqual(status, "paused: an agent PR is already open (1 active): #270")
+        pulls[0]["state"] = "closed"
+        self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 1)
+
     def test_active_writer_diagnostic_is_sorted_and_preserves_pause(self):
         issues = [self.issue(1)]
         pulls = [

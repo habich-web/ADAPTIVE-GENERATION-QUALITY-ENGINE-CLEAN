@@ -10,7 +10,7 @@ REPOSITORIES = ("habich-web/RETRO-PLATFORM-FACTORY", "habich-web/RETRO-FPS-FACTO
                 "habich-web/ADAPTIVE-GENERATION-QUALITY-ENGINE-CLEAN")
 BLOCKING = {"blocked", "needs-human", "do-not-merge"}
 READY = {"agent-ready", "good first issue"}
-WRITER_PREFIXES = ("multi-agent/issue-", "gemini/issue-", "fps-cpp-agent/issue-", "fps-agent/issue-")
+WRITER_PREFIXES = ("agent/issue-", "multi-agent/issue-", "gemini/issue-", "fps-cpp-agent/issue-", "fps-agent/issue-")
 
 def github_json(url):
     request = urllib.request.Request(url, headers={
