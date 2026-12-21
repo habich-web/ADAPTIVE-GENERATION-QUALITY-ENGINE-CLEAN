@@ -161,6 +161,17 @@ def changed_path_overlap(root, pulls, get=github_json):
         except (OSError, ValueError, KeyError, TypeError):
             incomplete.append(n)
             continue
+        # A PR may change during pagination; do not present stale paths as verified.
+        try:
+            current = get(f"{root}/pulls/{n}")
+            if (not pull.get("head", {}).get("sha") or
+                    current.get("head", {}).get("sha") != pull["head"]["sha"] or
+                    current.get("base", {}).get("sha") != pull.get("base", {}).get("sha") or
+                    not pull.get("base", {}).get("sha") or current.get("state") != "open"):
+                raise ValueError("PR revision changed or missing")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            incomplete.append(n)
+            continue
         for path in paths:
             by_path.setdefault(path, set()).add(n)
     return (tuple((p, tuple(sorted(ns))) for p, ns in sorted(by_path.items()) if len(ns) > 1),
