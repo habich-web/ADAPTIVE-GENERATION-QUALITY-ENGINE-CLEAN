@@ -61,6 +61,7 @@ def summarize(records):
     failed_elapsed = 0.0
     no_update_elapsed = 0.0
     unclassified_failures = 0
+    unclassified_elapsed = 0.0
     elapsed = 0.0
     timed = 0
     for record in records:
@@ -93,6 +94,7 @@ def summarize(records):
             failed_elapsed += duration
             if failure_key is None:
                 unclassified_failures += 1
+                unclassified_elapsed += duration
             else:
                 failure_counts[failure_key] = failure_counts.get(failure_key, 0) + 1
                 failure_seconds[failure_key] = failure_seconds.get(failure_key, 0.0) + duration
@@ -107,6 +109,7 @@ def summarize(records):
         "recorded_failed_execution_seconds": round(failed_elapsed, 6),
         "recorded_no_update_execution_seconds": round(no_update_elapsed, 6),
         "unclassified_failed_runs": unclassified_failures,
+        "recorded_unclassified_failed_execution_seconds": round(unclassified_elapsed, 6),
         "failure_groups": [
             dict(zip(("factory", "candidate", "head_sha", "base_sha", "check", "reason"), key),
                  failed_runs=count, recorded_execution_seconds=round(failure_seconds[key], 6),
