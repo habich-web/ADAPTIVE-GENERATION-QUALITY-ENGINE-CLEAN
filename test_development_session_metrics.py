@@ -96,6 +96,7 @@ class DevelopmentSessionMetricsTests(unittest.TestCase):
         result = summarize([first, first, second, run("c", "failed"),
                             run("d"), run("e", "no_update")])
         self.assertEqual(result["recorded_failed_execution_seconds"], 27)
+        self.assertEqual(result["recorded_unclassified_failed_execution_seconds"], 9)
         self.assertEqual(result["failure_groups"][0]["recorded_execution_seconds"], 18)
         self.assertEqual(result["recorded_execution_seconds"], 45)
 
