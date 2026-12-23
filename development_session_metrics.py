@@ -26,7 +26,7 @@ def _timestamp(value):
 
 FAILURE_REASONS = ("checkout_identity_mismatch", "build_failed", "test_failed",
                    "artifact_missing", "permission_denied", "rate_limit",
-                   "timeout", "dependency_unavailable", "other")
+                   "timeout", "dependency_unavailable", "empty_proposal", "other")
 
 
 def _failure_key(record, status):
