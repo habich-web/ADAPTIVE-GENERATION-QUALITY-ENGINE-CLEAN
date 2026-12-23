@@ -81,6 +81,15 @@ class DevelopmentSessionMetricsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize([row])
 
+    def test_empty_proposal_is_distinct_from_build_failure(self):
+        rows = [self.failed_run("a", reason="empty_proposal"),
+                self.failed_run("b", reason="empty_proposal"),
+                self.failed_run("c", reason="build_failed")]
+        groups = {g["reason"]: g for g in summarize(rows)["failure_groups"]}
+        self.assertEqual(groups["empty_proposal"]["advisory"], "REVIEW_BEFORE_RETRY")
+        self.assertEqual(groups["build_failed"]["advisory"], "FIRST_FAILURE")
+        self.assertFalse(summarize(rows)["retry_policy_authorized"])
+
     def test_empty_export(self):
         result = summarize([])
         self.assertEqual(result["unique_runs"], 0)
