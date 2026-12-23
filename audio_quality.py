@@ -50,3 +50,65 @@ def measure_loop_transition(tail, head, sample_rate):
                                        abs(outgoing_step - seam_step)),
             "listening_quality": "NOT_VERIFIED",
             "promotion_authorized": False}
+
+
+def validate_instrument_manifest(manifest):
+    """Canonical v1 recipe metadata shared by both factories, not audio evidence.
+
+    Envelope durations are seconds, oscillator frequency is Hz, and gain and
+    sustain are normalized. Only original procedural recipes are supported.
+    """
+    if type(manifest) is not dict or set(manifest) != {"schema_version", "seed", "instruments"}:
+        raise ValueError("Invalid instrument manifest fields")
+    if type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1:
+        raise ValueError("Unsupported instrument manifest version")
+    seed = manifest["seed"]
+    if type(seed) is not int or not 0 <= seed <= 2**32 - 1:
+        raise ValueError("Invalid instrument seed")
+    recipes = manifest["instruments"]
+    if not isinstance(recipes, (list, tuple)) or not 1 <= len(recipes) <= 128:
+        raise ValueError("Invalid instrument count")
+
+    def bounded(value, low, high):
+        # Range first to avoid converting huge integers to floats.
+        if type(value) not in (int, float) or not low <= value <= high:
+            raise ValueError("Invalid instrument parameter")
+        return float(value) if value != 0 else 0.0
+
+    result = []
+    seen = set()
+    for recipe in recipes:
+        if type(recipe) is not dict or set(recipe) != {
+            "id", "provenance", "oscillator", "frequency_hz", "gain", "envelope"
+        }:
+            raise ValueError("Invalid instrument recipe fields")
+        instrument_id = recipe["id"]
+        if (type(instrument_id) is not str or not 1 <= len(instrument_id) <= 64
+                or not instrument_id.isascii()
+                or not all(c.isalnum() or c in "_-" for c in instrument_id)):
+            raise ValueError("Invalid instrument identifier")
+        if instrument_id in seen:
+            raise ValueError("Duplicate instrument identifier")
+        seen.add(instrument_id)
+        if recipe["provenance"] != "original-procedural":
+            raise ValueError("Unsupported instrument provenance")
+        oscillator = recipe["oscillator"]
+        if oscillator not in ("sine", "triangle", "square", "saw", "noise"):
+            raise ValueError("Unsupported oscillator")
+        envelope = recipe["envelope"]
+        if type(envelope) is not dict or set(envelope) != {
+            "attack_s", "decay_s", "sustain", "release_s"
+        }:
+            raise ValueError("Invalid envelope fields")
+        result.append({
+            "id": instrument_id,
+            "provenance": "original-procedural",
+            "oscillator": oscillator,
+            "frequency_hz": bounded(recipe["frequency_hz"], 20, 20000),
+            "gain": bounded(recipe["gain"], 0, 1),
+            "envelope": {key: bounded(envelope[key], 0, 1 if key == "sustain" else 10)
+                         for key in ("attack_s", "decay_s", "sustain", "release_s")},
+        })
+    return {"schema_version": 1, "seed": seed,
+            "instruments": sorted(result, key=lambda recipe: recipe["id"]),
+            "listening_quality": "NOT_VERIFIED", "promotion_authorized": False}
