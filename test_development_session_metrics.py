@@ -99,6 +99,14 @@ class DevelopmentSessionMetricsTests(unittest.TestCase):
         self.assertEqual(result["failure_groups"][0]["recorded_execution_seconds"], 18)
         self.assertEqual(result["recorded_execution_seconds"], 45)
 
+    def test_no_update_time_is_separate_and_deduplicated(self):
+        row = run("a", "no_update")
+        result = summarize([row, row, run("b", "failed"), run("c")])
+        self.assertEqual(result["recorded_no_update_execution_seconds"], 9)
+        self.assertEqual(result["recorded_failed_execution_seconds"], 9)
+        self.assertEqual(result["recorded_execution_seconds"], 27)
+        self.assertEqual(result["coding_productivity"], "NOT_VERIFIED")
+
     def test_empty_export(self):
         result = summarize([])
         self.assertEqual(result["unique_runs"], 0)

@@ -59,6 +59,7 @@ def summarize(records):
     failure_counts = {}
     failure_seconds = {}
     failed_elapsed = 0.0
+    no_update_elapsed = 0.0
     unclassified_failures = 0
     elapsed = 0.0
     timed = 0
@@ -85,6 +86,8 @@ def summarize(records):
             continue
         seen[run_id] = identity
         counts[status] += 1
+        if status == "no_update":
+            no_update_elapsed += (end - start).total_seconds()
         if status == "failed":
             duration = (end - start).total_seconds()
             failed_elapsed += duration
@@ -102,6 +105,7 @@ def summarize(records):
         "timed_terminal_runs": timed,
         "recorded_execution_seconds": round(elapsed, 6),
         "recorded_failed_execution_seconds": round(failed_elapsed, 6),
+        "recorded_no_update_execution_seconds": round(no_update_elapsed, 6),
         "unclassified_failed_runs": unclassified_failures,
         "failure_groups": [
             dict(zip(("factory", "candidate", "head_sha", "base_sha", "check", "reason"), key),
