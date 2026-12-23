@@ -90,6 +90,15 @@ class DevelopmentSessionMetricsTests(unittest.TestCase):
         self.assertEqual(groups["build_failed"]["advisory"], "FIRST_FAILURE")
         self.assertFalse(summarize(rows)["retry_policy_authorized"])
 
+    def test_failed_execution_time_deduplicates_and_excludes_other_statuses(self):
+        first = self.failed_run("a")
+        second = self.failed_run("b")
+        result = summarize([first, first, second, run("c", "failed"),
+                            run("d"), run("e", "no_update")])
+        self.assertEqual(result["recorded_failed_execution_seconds"], 27)
+        self.assertEqual(result["failure_groups"][0]["recorded_execution_seconds"], 18)
+        self.assertEqual(result["recorded_execution_seconds"], 45)
+
     def test_empty_export(self):
         result = summarize([])
         self.assertEqual(result["unique_runs"], 0)
