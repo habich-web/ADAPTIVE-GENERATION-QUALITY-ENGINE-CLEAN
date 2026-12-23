@@ -57,6 +57,8 @@ def summarize(records):
     seen = {}
     counts = dict.fromkeys(STATUSES, 0)
     failure_counts = {}
+    failure_seconds = {}
+    failed_elapsed = 0.0
     unclassified_failures = 0
     elapsed = 0.0
     timed = 0
@@ -84,10 +86,13 @@ def summarize(records):
         seen[run_id] = identity
         counts[status] += 1
         if status == "failed":
+            duration = (end - start).total_seconds()
+            failed_elapsed += duration
             if failure_key is None:
                 unclassified_failures += 1
             else:
                 failure_counts[failure_key] = failure_counts.get(failure_key, 0) + 1
+                failure_seconds[failure_key] = failure_seconds.get(failure_key, 0.0) + duration
         if end is not None:
             elapsed += (end - start).total_seconds()
             timed += 1
@@ -96,10 +101,12 @@ def summarize(records):
         "status_counts": counts,
         "timed_terminal_runs": timed,
         "recorded_execution_seconds": round(elapsed, 6),
+        "recorded_failed_execution_seconds": round(failed_elapsed, 6),
         "unclassified_failed_runs": unclassified_failures,
         "failure_groups": [
             dict(zip(("factory", "candidate", "head_sha", "base_sha", "check", "reason"), key),
-                 failed_runs=count, advisory="REVIEW_BEFORE_RETRY" if count >= 2 else "FIRST_FAILURE")
+                 failed_runs=count, recorded_execution_seconds=round(failure_seconds[key], 6),
+                 advisory="REVIEW_BEFORE_RETRY" if count >= 2 else "FIRST_FAILURE")
             for key, count in sorted(failure_counts.items())
         ],
         "retry_policy_authorized": False,
