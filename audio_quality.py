@@ -189,3 +189,16 @@ def measure_instrument_diversity(manifest):
             "oscillator_count": len({r["oscillator"] for r in recipes}),
             "unique_fraction": len(signatures) / len(recipes) if recipes else None,
             "listening_quality": "NOT_VERIFIED", "promotion_authorized": False}
+
+
+def measure_music_fixture(fixture):
+    """Shared offline factory entry point; no playback or release approval."""
+    if type(fixture) is not dict or set(fixture) != {
+        "melodies", "rhythms", "instrument_manifest"
+    }:
+        raise ValueError("Invalid music fixture fields")
+    return {"melodic": measure_melodic_diversity(fixture["melodies"]),
+            "rhythmic": measure_rhythmic_diversity(fixture["rhythms"]),
+            "fragments": measure_melodic_fragment_diversity(fixture["melodies"]),
+            "instruments": measure_instrument_diversity(fixture["instrument_manifest"]),
+            "listening_quality": "NOT_VERIFIED", "promotion_authorized": False}
