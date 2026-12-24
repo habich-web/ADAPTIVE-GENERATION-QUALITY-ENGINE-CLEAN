@@ -134,3 +134,24 @@ def measure_melodic_diversity(melodies):
             "unique_fraction": len(patterns) / len(melodies),
             "listening_quality": "NOT_VERIFIED",
             "promotion_authorized": False}
+
+
+def measure_rhythmic_diversity(patterns):
+    """Compare exact relative note durations in integer ticks, ignoring tempo."""
+    from math import gcd
+    if not isinstance(patterns, (list, tuple)) or not 1 <= len(patterns) <= 128:
+        raise ValueError("Invalid rhythm collection")
+    signatures = set()
+    for pattern in patterns:
+        if not isinstance(pattern, (list, tuple)) or not 2 <= len(pattern) <= 1024:
+            raise ValueError("Invalid rhythm length")
+        if any(type(tick) is not int or not 1 <= tick <= 65536 for tick in pattern):
+            raise ValueError("Invalid duration ticks")
+        divisor = gcd(*pattern)
+        signatures.add(tuple(tick // divisor for tick in pattern))
+    return {"pattern_count": len(patterns),
+            "unique_rhythm_patterns": len(signatures),
+            "duplicate_count": len(patterns) - len(signatures),
+            "unique_fraction": len(signatures) / len(patterns),
+            "listening_quality": "NOT_VERIFIED",
+            "promotion_authorized": False}
