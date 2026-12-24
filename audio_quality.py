@@ -202,3 +202,27 @@ def measure_music_fixture(fixture):
             "fragments": measure_melodic_fragment_diversity(fixture["melodies"]),
             "instruments": measure_instrument_diversity(fixture["instrument_manifest"]),
             "listening_quality": "NOT_VERIFIED", "promotion_authorized": False}
+
+
+def measure_music_evidence(evidence):
+    """Bind advisory music measurements to a factory, seed and source revision."""
+    if type(evidence) is not dict or set(evidence) != {
+        "factory", "revision", "seed", "fixture"
+    }:
+        raise ValueError("Invalid music evidence fields")
+    if evidence["factory"] not in ("fps", "platform"):
+        raise ValueError("Unknown factory")
+    revision = evidence["revision"]
+    if type(revision) is not str or len(revision) != 40 or any(
+        c not in "0123456789abcdef" for c in revision
+    ):
+        raise ValueError("Invalid source revision")
+    seed = evidence["seed"]
+    if type(seed) is not int or not 0 <= seed < 2**32:
+        raise ValueError("Invalid seed")
+    report = measure_music_fixture(evidence["fixture"])
+    if evidence["fixture"]["instrument_manifest"]["seed"] != seed:
+        raise ValueError("Instrument seed differs from evidence seed")
+    return {"factory": evidence["factory"], "revision": revision, "seed": seed,
+            "report": report, "runtime_quality": "NOT_VERIFIED",
+            "promotion_authorized": False}
