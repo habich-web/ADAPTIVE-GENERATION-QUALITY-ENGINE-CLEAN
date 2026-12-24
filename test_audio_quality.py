@@ -133,3 +133,17 @@ class AudioQualityTests(unittest.TestCase):
         before = copy.deepcopy(melodies)
         self.assertEqual(measure_melodic_diversity(melodies)["unique_interval_patterns"], 2)
         self.assertEqual(melodies, before)
+
+    def test_melodic_diversity_bounds(self):
+        from audio_quality import measure_melodic_diversity
+        melody = [60] * 1024
+        self.assertEqual(measure_melodic_diversity([melody] * 128)["duplicate_count"], 127)
+        for invalid in ([melody] * 129, [[60] * 1025]):
+            with self.subTest(length=len(invalid)), self.assertRaises(ValueError):
+                measure_melodic_diversity(invalid)
+
+    def test_melodic_diversity_order_independent(self):
+        from audio_quality import measure_melodic_diversity
+        melodies = [[60, 62, 64], [72, 74, 76], [60, 64, 62]]
+        self.assertEqual(measure_melodic_diversity(melodies),
+                         measure_melodic_diversity(list(reversed(melodies))))
