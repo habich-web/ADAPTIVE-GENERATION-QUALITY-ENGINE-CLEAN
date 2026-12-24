@@ -111,3 +111,39 @@ class AudioQualityTests(unittest.TestCase):
         result = validate_instrument_manifest(manifest)
         result["instruments"][0]["envelope"]["sustain"] = .9
         self.assertEqual(manifest, before)
+
+    def test_melodic_diversity_transposition(self):
+        from audio_quality import measure_melodic_diversity
+        result = measure_melodic_diversity([[60, 62, 64], [72, 74, 76], [60, 64, 62]])
+        self.assertEqual(result["unique_interval_patterns"], 2)
+        self.assertEqual(result["duplicate_count"], 1)
+        self.assertAlmostEqual(result["unique_fraction"], 2/3)
+        self.assertEqual(result["listening_quality"], "NOT_VERIFIED")
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_melodic_diversity_invalid(self):
+        from audio_quality import measure_melodic_diversity
+        for invalid in ([], [[60]], [[True, 60]], [[-1, 60]], [[60, 128]], [[60, 60.0]], "abc"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                measure_melodic_diversity(invalid)
+
+    def test_melodic_diversity_repeated_notes(self):
+        from audio_quality import measure_melodic_diversity
+        melodies = [[60, 60], [70, 70], [60, 60, 60]]
+        before = copy.deepcopy(melodies)
+        self.assertEqual(measure_melodic_diversity(melodies)["unique_interval_patterns"], 2)
+        self.assertEqual(melodies, before)
+
+    def test_melodic_diversity_bounds(self):
+        from audio_quality import measure_melodic_diversity
+        melody = [60] * 1024
+        self.assertEqual(measure_melodic_diversity([melody] * 128)["duplicate_count"], 127)
+        for invalid in ([melody] * 129, [[60] * 1025]):
+            with self.subTest(length=len(invalid)), self.assertRaises(ValueError):
+                measure_melodic_diversity(invalid)
+
+    def test_melodic_diversity_order_independent(self):
+        from audio_quality import measure_melodic_diversity
+        melodies = [[60, 62, 64], [72, 74, 76], [60, 64, 62]]
+        self.assertEqual(measure_melodic_diversity(melodies),
+                         measure_melodic_diversity(list(reversed(melodies))))

@@ -112,3 +112,25 @@ def validate_instrument_manifest(manifest):
     return {"schema_version": 1, "seed": seed,
             "instruments": sorted(result, key=lambda recipe: recipe["id"]),
             "listening_quality": "NOT_VERIFIED", "promotion_authorized": False}
+
+
+def measure_melodic_diversity(melodies):
+    """Compare ordered MIDI pitch intervals, ignoring absolute transposition.
+
+    This measures exact interval-pattern duplication, not rhythm or listening quality.
+    """
+    if not isinstance(melodies, (list, tuple)) or not 1 <= len(melodies) <= 128:
+        raise ValueError("Invalid melody collection")
+    patterns = set()
+    for melody in melodies:
+        if not isinstance(melody, (list, tuple)) or not 2 <= len(melody) <= 1024:
+            raise ValueError("Invalid melody length")
+        if any(type(note) is not int or not 0 <= note <= 127 for note in melody):
+            raise ValueError("Invalid MIDI pitch")
+        patterns.add(tuple(b - a for a, b in zip(melody, melody[1:])))
+    return {"melody_count": len(melodies),
+            "unique_interval_patterns": len(patterns),
+            "duplicate_count": len(melodies) - len(patterns),
+            "unique_fraction": len(patterns) / len(melodies),
+            "listening_quality": "NOT_VERIFIED",
+            "promotion_authorized": False}
