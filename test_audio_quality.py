@@ -229,3 +229,18 @@ class AudioQualityTests(unittest.TestCase):
             measure_music_fixture(dict(fixture, rhythms=[[0, 1]]))
         with self.assertRaises(ValueError):
             measure_music_fixture(dict(fixture, extra=True))
+
+    def test_music_evidence_binding(self):
+        from audio_quality import measure_music_evidence
+        from unittest.mock import patch
+        evidence = {"factory": "fps", "revision": "a" * 40, "seed": 1,
+                    "fixture": {"instrument_manifest": {"seed": 1}}}
+        with patch("audio_quality.measure_music_fixture", return_value={"promotion_authorized": False}):
+            result = measure_music_evidence(evidence)
+            self.assertEqual(result["revision"], "a" * 40)
+            self.assertEqual(result["runtime_quality"], "NOT_VERIFIED")
+            self.assertFalse(result["promotion_authorized"])
+            for changes in ({"factory": "unknown"}, {"revision": "main"},
+                            {"seed": True}, {"seed": 2}):
+                with self.assertRaises(ValueError):
+                    measure_music_evidence(dict(evidence, **changes))
