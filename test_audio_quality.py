@@ -166,3 +166,24 @@ class AudioQualityTests(unittest.TestCase):
                         [[1, 1.0]], [[1] * 1025], [[1, 2]] * 129):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 measure_rhythmic_diversity(invalid)
+
+    def test_melodic_fragment_diversity_transposed_overlap(self):
+        from audio_quality import measure_melodic_fragment_diversity
+        melodies = [[60, 62, 64, 66, 68], [70, 72, 74, 76]]
+        before = copy.deepcopy(melodies)
+        result = measure_melodic_fragment_diversity(melodies)
+        self.assertEqual(result["fragment_count"], 3)
+        self.assertEqual(result["unique_fragment_count"], 1)
+        self.assertEqual(result["duplicate_count"], 2)
+        self.assertEqual(result, measure_melodic_fragment_diversity(melodies[::-1]))
+        self.assertEqual(melodies, before)
+        self.assertFalse(result["promotion_authorized"])
+
+    def test_melodic_fragment_diversity_empty_and_invalid(self):
+        from audio_quality import measure_melodic_fragment_diversity
+        self.assertIsNone(measure_melodic_fragment_diversity([[60, 62]])["unique_fraction"])
+        for size in (True, 2, 17, 4.0):
+            with self.assertRaises(ValueError):
+                measure_melodic_fragment_diversity([[60, 62]], size)
+        with self.assertRaises(ValueError):
+            measure_melodic_fragment_diversity([[60, 128]])
