@@ -20,3 +20,18 @@ class MergeRecoveryTests(unittest.TestCase):
                 self.assertTrue(result["preserve_branch_protection"])
         with self.assertRaises(ValueError):
             advise_merge_recovery(**dict(evidence, base_changed=1))
+
+    def test_invalid_evidence_fails_closed(self):
+        evidence = dict(required_checks_passed=True, merge_http_status=405,
+                        base_changed=True, changed_files_match=True,
+                        recovery_attempted=False)
+        for key in ("required_checks_passed", "base_changed",
+                    "changed_files_match", "recovery_attempted"):
+            for value in (None, 0, 1, "false"):
+                with self.subTest(key=key, value=value):
+                    with self.assertRaises(ValueError):
+                        advise_merge_recovery(**dict(evidence, **{key: value}))
+        for status in (None, True, 99, 600, "405", 405.0):
+            with self.subTest(status=status):
+                with self.assertRaises(ValueError):
+                    advise_merge_recovery(**dict(evidence, merge_http_status=status))
