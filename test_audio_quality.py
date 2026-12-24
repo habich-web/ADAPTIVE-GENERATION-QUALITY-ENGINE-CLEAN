@@ -209,3 +209,23 @@ class AudioQualityTests(unittest.TestCase):
         manifest["instruments"][0]["gain"] = 2
         with self.assertRaises(ValueError):
             measure_instrument_diversity(manifest)
+
+    def test_shared_music_fixture(self):
+        from audio_quality import measure_music_fixture
+        fixture = {"melodies": [[60, 62, 64, 65]], "rhythms": [[1, 2]],
+                   "instrument_manifest": {"schema_version": 1, "seed": 1,
+                       "instruments": [{"id": "a", "provenance": "original-procedural",
+                           "oscillator": "sine", "frequency_hz": 440, "gain": 0.5,
+                           "envelope": {"attack_s": 0.1, "decay_s": 0.2,
+                                        "sustain": 0.5, "release_s": 0.3}}]}}
+        before = copy.deepcopy(fixture)
+        result = measure_music_fixture(fixture)
+        self.assertEqual(set(result), {"melodic", "rhythmic", "fragments",
+                                       "instruments", "listening_quality", "promotion_authorized"})
+        self.assertEqual(result["listening_quality"], "NOT_VERIFIED")
+        self.assertFalse(result["promotion_authorized"])
+        self.assertEqual(fixture, before)
+        with self.assertRaises(ValueError):
+            measure_music_fixture(dict(fixture, rhythms=[[0, 1]]))
+        with self.assertRaises(ValueError):
+            measure_music_fixture(dict(fixture, extra=True))
