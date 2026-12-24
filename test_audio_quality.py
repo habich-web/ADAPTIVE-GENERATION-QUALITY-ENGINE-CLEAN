@@ -187,3 +187,25 @@ class AudioQualityTests(unittest.TestCase):
                 measure_melodic_fragment_diversity([[60, 62]], size)
         with self.assertRaises(ValueError):
             measure_melodic_fragment_diversity([[60, 128]])
+
+    def test_instrument_diversity_ignores_identifier(self):
+        from audio_quality import measure_instrument_diversity
+        recipe = {"id": "a", "provenance": "original-procedural",
+                  "oscillator": "sine", "frequency_hz": 440, "gain": 0.5,
+                  "envelope": {"attack_s": 0.1, "decay_s": 0.2,
+                               "sustain": 0.5, "release_s": 0.3}}
+        manifest = {"schema_version": 1, "seed": 1,
+                    "instruments": [recipe, dict(recipe, id="b"),
+                                    dict(recipe, id="c", oscillator="triangle")]}
+        before = copy.deepcopy(manifest)
+        result = measure_instrument_diversity(manifest)
+        self.assertEqual(result["unique_recipe_count"], 2)
+        self.assertEqual(result["duplicate_count"], 1)
+        self.assertEqual(result["oscillator_count"], 2)
+        self.assertFalse(result["promotion_authorized"])
+        self.assertEqual(manifest, before)
+        manifest["instruments"].reverse()
+        self.assertEqual(result, measure_instrument_diversity(manifest))
+        manifest["instruments"][0]["gain"] = 2
+        with self.assertRaises(ValueError):
+            measure_instrument_diversity(manifest)
