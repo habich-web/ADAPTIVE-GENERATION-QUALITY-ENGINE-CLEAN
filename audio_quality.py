@@ -175,3 +175,17 @@ def measure_melodic_fragment_diversity(melodies, fragment_notes=4):
             "duplicate_count": count - len(signatures),
             "unique_fraction": len(signatures) / count if count else None,
             "listening_quality": "NOT_VERIFIED", "promotion_authorized": False}
+
+
+def measure_instrument_diversity(manifest):
+    """Count distinct synthesis recipes, ignoring identifiers; not timbre evidence."""
+    recipes = validate_instrument_manifest(manifest)["instruments"]
+    signatures = {(r["oscillator"], r["frequency_hz"], r["gain"],
+                   tuple(r["envelope"][k] for k in ("attack_s", "decay_s", "sustain", "release_s")))
+                  for r in recipes}
+    return {"instrument_count": len(recipes),
+            "unique_recipe_count": len(signatures),
+            "duplicate_count": len(recipes) - len(signatures),
+            "oscillator_count": len({r["oscillator"] for r in recipes}),
+            "unique_fraction": len(signatures) / len(recipes) if recipes else None,
+            "listening_quality": "NOT_VERIFIED", "promotion_authorized": False}
