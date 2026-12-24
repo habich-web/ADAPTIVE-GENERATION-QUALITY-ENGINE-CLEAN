@@ -155,3 +155,23 @@ def measure_rhythmic_diversity(patterns):
             "unique_fraction": len(signatures) / len(patterns),
             "listening_quality": "NOT_VERIFIED",
             "promotion_authorized": False}
+
+
+def measure_melodic_fragment_diversity(melodies, fragment_notes=4):
+    """Count overlapping transposition-invariant melodic windows, not listening quality."""
+    if type(fragment_notes) is not int or not 3 <= fragment_notes <= 16:
+        raise ValueError("Invalid fragment length")
+    measure_melodic_diversity(melodies)
+    signatures = set()
+    count = 0
+    for melody in melodies:
+        intervals = tuple(b - a for a, b in zip(melody, melody[1:]))
+        width = fragment_notes - 1
+        for start in range(len(intervals) - width + 1):
+            signatures.add(intervals[start:start + width])
+            count += 1
+    return {"fragment_notes": fragment_notes, "fragment_count": count,
+            "unique_fragment_count": len(signatures),
+            "duplicate_count": count - len(signatures),
+            "unique_fraction": len(signatures) / count if count else None,
+            "listening_quality": "NOT_VERIFIED", "promotion_authorized": False}
