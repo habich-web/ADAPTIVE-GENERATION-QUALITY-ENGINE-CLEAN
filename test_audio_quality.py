@@ -147,3 +147,22 @@ class AudioQualityTests(unittest.TestCase):
         melodies = [[60, 62, 64], [72, 74, 76], [60, 64, 62]]
         self.assertEqual(measure_melodic_diversity(melodies),
                          measure_melodic_diversity(list(reversed(melodies))))
+
+    def test_rhythmic_diversity_tempo_invariance(self):
+        from audio_quality import measure_rhythmic_diversity
+        patterns = [[1, 2, 1], [4, 8, 4], [2, 1, 1]]
+        before = copy.deepcopy(patterns)
+        result = measure_rhythmic_diversity(patterns)
+        self.assertEqual(result["unique_rhythm_patterns"], 2)
+        self.assertEqual(result["duplicate_count"], 1)
+        self.assertFalse(result["promotion_authorized"])
+        self.assertEqual(result["listening_quality"], "NOT_VERIFIED")
+        self.assertEqual(patterns, before)
+        self.assertEqual(result, measure_rhythmic_diversity(patterns[::-1]))
+
+    def test_rhythmic_diversity_invalid(self):
+        from audio_quality import measure_rhythmic_diversity
+        for invalid in ([], [[1]], [[0, 1]], [[True, 1]], [[1, 65537]],
+                        [[1, 1.0]], [[1] * 1025], [[1, 2]] * 129):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                measure_rhythmic_diversity(invalid)
