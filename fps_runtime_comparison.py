@@ -147,3 +147,16 @@ def fixed_sweep_ledger_record(report):
                 fps_change_percent=outcome["fps_change_percent"],
                 observed_fps_drop=outcome["observed_fps_drop"],
                 status="NOT_VERIFIED", promotion_authorized=False)
+
+
+def summarize_fixed_sweep_history(reports):
+    """Group validated reports without suppressing confirmation measurements."""
+    groups = {}
+    for report in reports:
+        record = fixed_sweep_ledger_record(report)
+        group = groups.setdefault(record["experiment_id"], [])
+        group.append(record)
+    return [dict(experiment_id=identity, measurements=len(records),
+                 observed_drops=sum(r["observed_fps_drop"] for r in records),
+                 status="NOT_VERIFIED", promotion_authorized=False)
+            for identity, records in sorted(groups.items())]
