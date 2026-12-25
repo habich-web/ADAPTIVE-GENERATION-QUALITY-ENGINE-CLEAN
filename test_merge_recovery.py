@@ -61,3 +61,22 @@ class MergeRecoveryTests(unittest.TestCase):
         for bad in (None, {}, [["owner/repo", 42, "main", "b"*40]]):
             with self.assertRaises(ValueError):
                 advise_with_recovery_history(history=bad, **evidence)
+
+
+    def test_persisted_history(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from merge_recovery import load_recovery_history, save_recovery_history
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            with self.assertRaises(FileNotFoundError):
+                load_recovery_history(path)
+            record = ["owner/repo", 42, "a"*40, "b"*40]
+            save_recovery_history(path, [record, record])
+            self.assertEqual(load_recovery_history(path), [record])
+            with self.assertRaises(ValueError):
+                save_recovery_history(path, [["bad"]])
+            self.assertEqual(load_recovery_history(path), [record])
+            path.write_text("invalid", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_recovery_history(path)
