@@ -141,3 +141,10 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
         for invalid in (b"", "report", None):
             with self.assertRaises(ValueError):
                 fixed_sweep_evidence_id(invalid)
+
+    def test_unique_sweep_artifacts(self):
+        from fps_runtime_comparison import unique_fixed_sweep_artifacts
+        self.assertEqual(unique_fixed_sweep_artifacts([b"a", b"b", b"a"]), [b"a", b"b"])
+        self.assertEqual(unique_fixed_sweep_artifacts([]), [])
+        with self.assertRaises(ValueError):
+            unique_fixed_sweep_artifacts([b"a", b""])
