@@ -20,3 +20,18 @@ def advise_merge_recovery(*, required_checks_passed, merge_http_status,
         action = "PREPARE_FRESH_BRANCH_AND_RETEST"
     return {"action": action, "merge_authorized": False,
             "preserve_branch_protection": True}
+
+
+def recovery_attempt_key(repository, pr_number, base_sha, head_sha):
+    """Stable identity for an advisory recovery attempt, not merge authority."""
+    if type(repository) is not str or repository.count("/") != 1 or any(
+        not part or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._" for c in part)
+        for part in repository.split("/")
+    ):
+        raise ValueError("Invalid repository")
+    if type(pr_number) is not int or pr_number <= 0:
+        raise ValueError("Invalid pull request number")
+    for sha in (base_sha, head_sha):
+        if type(sha) is not str or len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+            raise ValueError("Invalid commit SHA")
+    return (repository.lower(), pr_number, base_sha, head_sha)
