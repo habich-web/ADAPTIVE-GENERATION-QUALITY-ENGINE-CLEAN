@@ -78,3 +78,21 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
         for field in ("baseline_ms_per_frame","lod_ms_per_frame","frame_time_change_percent"):
             with self.assertRaises(ValueError):
                 validate_fixed_sweep_summary(dict(report, **{field: 99}))
+
+
+    def test_sweep_ledger_record(self):
+        from fps_runtime_comparison import fixed_sweep_ledger_record
+        report = dict(mode="fixed camera, rendering only", order=["off","on","on","off"],
+                      executable_sha256="a"*64, device="GPU", context="camera",
+                      frames_per_run=360, baseline_flags=[], flags=["RETRO_FPS_A"],
+                      rotation_metrics=[dict(setting=s,mean_ms=m) for s,m in
+                                        zip(["off","on","on","off"],[10,12,12,10])],
+                      baseline_ms_per_frame=10, lod_ms_per_frame=12,
+                      frame_time_change_percent=20)
+        record = fixed_sweep_ledger_record(report)
+        self.assertEqual(len(record["experiment_id"]),64)
+        self.assertTrue(record["observed_fps_drop"])
+        self.assertFalse(record["promotion_authorized"])
+        self.assertEqual(record,fixed_sweep_ledger_record(report))
+        with self.assertRaises(ValueError):
+            fixed_sweep_ledger_record(dict(report, frame_time_change_percent=99))
