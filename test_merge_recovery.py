@@ -1,5 +1,5 @@
 import unittest
-from merge_recovery import advise_merge_recovery
+from merge_recovery import advise_merge_recovery, recovery_attempt_key
 
 class MergeRecoveryTests(unittest.TestCase):
     def test_advice(self):
@@ -35,3 +35,15 @@ class MergeRecoveryTests(unittest.TestCase):
             with self.subTest(status=status):
                 with self.assertRaises(ValueError):
                     advise_merge_recovery(**dict(evidence, merge_http_status=status))
+
+    def test_recovery_attempt_identity(self):
+        args = ("Owner/Repo", 42, "a" * 40, "b" * 40)
+        key = recovery_attempt_key(*args)
+        self.assertEqual(key, recovery_attempt_key("owner/repo", *args[1:]))
+        self.assertNotEqual(key, recovery_attempt_key(*args[:2], "c" * 40, args[3]))
+        self.assertNotEqual(key, recovery_attempt_key(*args[:3], "c" * 40))
+        self.assertNotEqual(key, recovery_attempt_key(args[0], 43, *args[2:]))
+        for bad in (("", 42, *args[2:]), (args[0], True, *args[2:]),
+                    (*args[:2], "main", args[3]), (*args[:3], "b" * 39)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                recovery_attempt_key(*bad)
