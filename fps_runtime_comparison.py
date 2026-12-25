@@ -59,3 +59,16 @@ def classify_benchmark_flags(baseline_flags, candidate_flags):
                 classification=("unchanged" if count == 0 else
                                 "isolated" if count == 1 else "combined"),
                 status="NOT_VERIFIED", promotion_authorized=False)
+
+
+def classify_fixed_sweep_report(report):
+    """Read explicit flag declarations from a fixed-camera ABBA report."""
+    if not isinstance(report, dict) or report.get("mode") != "fixed camera, rendering only":
+        raise ValueError("fixed camera report required")
+    if report.get("order") != ["off", "on", "on", "off"]:
+        raise ValueError("ABBA rotation order required")
+    if "baseline_flags" not in report or "flags" not in report:
+        raise ValueError("explicit baseline and candidate flags required")
+    result = classify_benchmark_flags(report["baseline_flags"], report["flags"])
+    result["scope"] = "declared_settings_only"
+    return result
