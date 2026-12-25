@@ -120,6 +120,19 @@ def shared_open_task_references(pulls):
                  if len(numbers) > 1)
 
 
+def replacement_pr_pairs(pulls):
+    """Report explicit replacement claims only; never authorize closure or merge."""
+    active = {p["number"]: p for p in pulls if p.get("state") == "open"
+              and type(p.get("number")) is int and p["number"] > 0}
+    pairs = set()
+    for number, pull in active.items():
+        for match in re.finditer(r"(?im)^[ \t]*replaces[ \t]+(?:draft[ \t]+)?#([1-9][0-9]*)\b", pull.get("body") or ""):
+            previous = int(match.group(1))
+            if previous in active and previous != number:
+                pairs.add((previous, number))
+    return tuple(sorted(pairs))
+
+
 def shared_declared_paths(issues, pulls):
     """Advisory only: exact declared paths of tasks linked to distinct open PRs."""
     scopes = {i["number"]: allowed_paths(i.get("body")) for i in issues
@@ -235,6 +248,8 @@ def main():
                            issue["title"] + " — allowed paths: " + paths)
         else:
             summary.append("- WAIT: " + status)
+        for previous, replacement in replacement_pr_pairs(pulls):
+            summary.append(f"- REVIEW replacement claim: #{replacement} replaces #{previous}; verify before closure or merge")
         for task, candidates in shared_open_task_references(pulls):
             summary.append(f"- REVIEW shared task #{task}: " +
                            ", ".join(f"#{n}" for n in candidates) +
