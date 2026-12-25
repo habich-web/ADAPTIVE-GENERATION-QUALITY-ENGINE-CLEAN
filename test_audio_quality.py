@@ -244,3 +244,11 @@ class AudioQualityTests(unittest.TestCase):
                             {"seed": True}, {"seed": 2}):
                 with self.assertRaises(ValueError):
                     measure_music_evidence(dict(evidence, **changes))
+
+    def test_rhythm_internal_variation(self):
+        from audio_quality import measure_rhythmic_diversity
+        result = measure_rhythmic_diversity([[1, 1], [2, 2], [1, 3], [2, 6]])
+        self.assertEqual(result["uniform_pattern_count"], 2)
+        self.assertEqual(result["varied_pattern_count"], 2)
+        self.assertEqual(result["unique_rhythm_patterns"], 2)
+        self.assertFalse(result["promotion_authorized"])
