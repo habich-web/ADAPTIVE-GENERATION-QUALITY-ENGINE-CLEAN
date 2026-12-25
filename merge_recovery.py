@@ -53,3 +53,46 @@ def advise_with_recovery_history(*, repository, pr_number, base_sha, head_sha,
         required_checks_passed=required_checks_passed,
         merge_http_status=merge_http_status, base_changed=base_changed,
         changed_files_match=changed_files_match, recovery_attempted=key in keys)
+
+
+def load_recovery_history(path):
+    """Read a persisted history; missing or corrupt evidence fails closed."""
+    import json
+    from pathlib import Path
+    records = json.loads(Path(path).read_text(encoding="utf-8"))
+    if type(records) is not list:
+        raise ValueError("Invalid recovery history")
+    keys = set()
+    for record in records:
+        if type(record) is not list or len(record) != 4:
+            raise ValueError("Invalid recovery history record")
+        keys.add(recovery_attempt_key(*record))
+    return [list(key) for key in sorted(keys)]
+
+
+def save_recovery_history(path, records):
+    """Atomically replace a history snapshot. Caller must serialize writers."""
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+    if type(records) is not list:
+        raise ValueError("Invalid recovery history")
+    keys = set()
+    for record in records:
+        if type(record) is not list or len(record) != 4:
+            raise ValueError("Invalid recovery history record")
+        keys.add(recovery_attempt_key(*record))
+    path = Path(path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         dir=path.parent, delete=False) as stream:
+            temporary = stream.name
+            json.dump(sorted(keys), stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and os.path.exists(temporary):
+            os.unlink(temporary)
