@@ -35,3 +35,21 @@ def recovery_attempt_key(repository, pr_number, base_sha, head_sha):
         if type(sha) is not str or len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
             raise ValueError("Invalid commit SHA")
     return (repository.lower(), pr_number, base_sha, head_sha)
+
+
+def advise_with_recovery_history(*, repository, pr_number, base_sha, head_sha,
+                                 history, required_checks_passed, merge_http_status,
+                                 base_changed, changed_files_match):
+    """Use JSON-compatible prior attempt records; caller owns durable storage."""
+    key = recovery_attempt_key(repository, pr_number, base_sha, head_sha)
+    if type(history) is not list:
+        raise ValueError("Invalid recovery history")
+    keys = set()
+    for record in history:
+        if type(record) is not list or len(record) != 4:
+            raise ValueError("Invalid recovery history record")
+        keys.add(recovery_attempt_key(*record))
+    return advise_merge_recovery(
+        required_checks_passed=required_checks_passed,
+        merge_http_status=merge_http_status, base_changed=base_changed,
+        changed_files_match=changed_files_match, recovery_attempted=key in keys)
