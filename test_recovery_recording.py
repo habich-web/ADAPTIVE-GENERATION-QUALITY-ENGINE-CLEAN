@@ -19,3 +19,24 @@ class RecoveryRecordingTests(unittest.TestCase):
             path.write_text("invalid", encoding="utf-8")
             with self.assertRaises(ValueError):
                 record_recovery_attempt(path, *args)
+
+    def test_exclusive_writer(self):
+        from merge_recovery import record_recovery_attempt_exclusive
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "history.json"
+            lock = Path(str(path) + ".lock")
+            args = ("owner/repo", 42, "a"*40, "b"*40)
+            save_recovery_history(path, [])
+            lock.touch()
+            with self.assertRaises(FileExistsError):
+                record_recovery_attempt_exclusive(path, *args)
+            self.assertTrue(lock.exists())
+            self.assertEqual(load_recovery_history(path), [])
+            lock.unlink()
+            self.assertTrue(record_recovery_attempt_exclusive(path, *args))
+            self.assertFalse(record_recovery_attempt_exclusive(path, *args))
+            self.assertFalse(lock.exists())
+            path.write_text("invalid", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                record_recovery_attempt_exclusive(path, *args)
+            self.assertFalse(lock.exists())
