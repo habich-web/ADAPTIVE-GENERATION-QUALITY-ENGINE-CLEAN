@@ -17,3 +17,17 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
         for flags in (None, "RETRO_FPS_A", ["RETRO_FPS_A"]*2, ["invalid"], [1], ["RETRO_FPS_"]):
             with self.assertRaises(ValueError):
                 classify_benchmark_flags(flags, [])
+
+
+    def test_fixed_sweep_report(self):
+        from fps_runtime_comparison import classify_fixed_sweep_report
+        report = dict(mode="fixed camera, rendering only",
+                      order=["off","on","on","off"],
+                      baseline_flags=["RETRO_FPS_CACHED_WALL_ARRAYS"],
+                      flags=["RETRO_FPS_CACHED_WALL_ARRAYS","RETRO_FPS_WALL_VBO"])
+        self.assertEqual(classify_fixed_sweep_report(report)["classification"], "isolated")
+        for key in ("baseline_flags", "flags", "order", "mode"):
+            invalid = dict(report)
+            del invalid[key]
+            with self.assertRaises(ValueError):
+                classify_fixed_sweep_report(invalid)
