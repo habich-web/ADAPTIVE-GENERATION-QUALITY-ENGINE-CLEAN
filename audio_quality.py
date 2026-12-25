@@ -142,15 +142,19 @@ def measure_rhythmic_diversity(patterns):
     if not isinstance(patterns, (list, tuple)) or not 1 <= len(patterns) <= 128:
         raise ValueError("Invalid rhythm collection")
     signatures = set()
+    uniform = 0
     for pattern in patterns:
         if not isinstance(pattern, (list, tuple)) or not 2 <= len(pattern) <= 1024:
             raise ValueError("Invalid rhythm length")
         if any(type(tick) is not int or not 1 <= tick <= 65536 for tick in pattern):
             raise ValueError("Invalid duration ticks")
+        uniform += len(set(pattern)) == 1
         divisor = gcd(*pattern)
         signatures.add(tuple(tick // divisor for tick in pattern))
     return {"pattern_count": len(patterns),
             "unique_rhythm_patterns": len(signatures),
+            "uniform_pattern_count": uniform,
+            "varied_pattern_count": len(patterns) - uniform,
             "duplicate_count": len(patterns) - len(signatures),
             "unique_fraction": len(signatures) / len(patterns),
             "listening_quality": "NOT_VERIFIED",
