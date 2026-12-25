@@ -96,3 +96,17 @@ def save_recovery_history(path, records):
     finally:
         if temporary is not None and os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def record_recovery_attempt(path, repository, pr_number, base_sha, head_sha):
+    """Record an attempt before recovery; caller must hold exclusive writer access.
+
+    Missing or corrupt history raises rather than silently permitting retries.
+    Returns False for an already recorded attempt, True for a new record.
+    """
+    key = list(recovery_attempt_key(repository, pr_number, base_sha, head_sha))
+    history = load_recovery_history(path)
+    if key in history:
+        return False
+    save_recovery_history(path, history + [key])
+    return True
