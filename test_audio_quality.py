@@ -252,3 +252,14 @@ class AudioQualityTests(unittest.TestCase):
         self.assertEqual(result["varied_pattern_count"], 2)
         self.assertEqual(result["unique_rhythm_patterns"], 2)
         self.assertFalse(result["promotion_authorized"])
+
+    def test_music_pair_alignment(self):
+        from audio_quality import measure_music_pair_alignment
+        for melodies, rhythms, expected in (([[60, 62]], [[1, 2]], True),
+                ([[60, 62, 64]], [[1, 2]], False),
+                ([[60, 62], [64, 65]], [[1, 2]], False)):
+            result = measure_music_pair_alignment(melodies, rhythms)
+            self.assertEqual(result["all_aligned"], expected)
+            self.assertFalse(result["promotion_authorized"])
+        with self.assertRaises(ValueError):
+            measure_music_pair_alignment([[60, 62]], [[0, 1]])
