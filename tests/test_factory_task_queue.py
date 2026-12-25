@@ -215,3 +215,14 @@ class QueueTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReplacementClaimTests(__import__("unittest").TestCase):
+    def test_explicit_open_replacements_only(self):
+        from tools.factory_task_queue import replacement_pr_pairs
+        pulls = [{"number": 201, "state": "open"},
+                 {"number": 203, "state": "open", "body": "Replaces draft #201 after mismatch"},
+                 {"number": 204, "state": "open", "body": "Replaces #204"},
+                 {"number": 205, "state": "closed", "body": "Replaces #201"},
+                 {"number": 206, "state": "open", "body": "Discusses replaces #201"}]
+        self.assertEqual(replacement_pr_pairs(pulls), ((201, 203),))
