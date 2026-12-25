@@ -111,3 +111,25 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
         self.assertEqual(sorted(g["measurements"] for g in groups),[1,2])
         self.assertEqual(sum(g["observed_drops"] for g in groups),3)
         self.assertTrue(all(not g["promotion_authorized"] for g in groups))
+
+
+    def test_save_fixed_sweep_history(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from fps_runtime_comparison import save_fixed_sweep_history
+        report = dict(mode="fixed camera, rendering only", order=["off","on","on","off"],
+                      executable_sha256="a"*64, device="GPU", context="camera",
+                      frames_per_run=360, baseline_flags=[], flags=["RETRO_FPS_A"],
+                      rotation_metrics=[dict(setting=s,mean_ms=m) for s,m in
+                                        zip(["off","on","on","off"],[10,12,12,10])],
+                      baseline_ms_per_frame=10, lod_ms_per_frame=12,
+                      frame_time_change_percent=20)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/"history.json"
+            self.assertEqual(save_fixed_sweep_history(path,[report,report]),2)
+            before = path.read_bytes()
+            self.assertEqual(len(json.loads(before)["records"]),2)
+            with self.assertRaises(ValueError):
+                save_fixed_sweep_history(path,[dict(report,frame_time_change_percent=99)])
+            self.assertEqual(path.read_bytes(),before)

@@ -160,3 +160,27 @@ def summarize_fixed_sweep_history(reports):
                  observed_drops=sum(r["observed_fps_drop"] for r in records),
                  status="NOT_VERIFIED", promotion_authorized=False)
             for identity, records in sorted(groups.items())]
+
+
+def save_fixed_sweep_history(path, reports):
+    """Atomically replace a caller-owned snapshot of validated advisory records."""
+    import json
+    import os
+    import tempfile
+    from pathlib import Path
+    records = [fixed_sweep_ledger_record(report) for report in reports]
+    target = Path(path)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                         dir=target.parent, delete=False) as stream:
+            temporary = stream.name
+            json.dump(dict(schema_version=1, records=records), stream,
+                      allow_nan=False, sort_keys=True)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    finally:
+        if temporary is not None and os.path.exists(temporary):
+            os.unlink(temporary)
+    return len(records)
