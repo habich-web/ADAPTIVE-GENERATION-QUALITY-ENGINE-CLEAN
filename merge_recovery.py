@@ -110,3 +110,20 @@ def record_recovery_attempt(path, repository, pr_number, base_sha, head_sha):
         return False
     save_recovery_history(path, history + [key])
     return True
+
+
+def record_recovery_attempt_exclusive(path, repository, pr_number, base_sha, head_sha):
+    """Serialize cooperating writers on one shared filesystem; fail closed on contention.
+
+    A stale lock requires explicit operator review, never automatic deletion.
+    All writers must use this protocol; it is not a distributed GitHub lock.
+    """
+    import os
+    from pathlib import Path
+    lock = Path(str(Path(path)) + ".lock")
+    fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    try:
+        os.close(fd)
+        return record_recovery_attempt(path, repository, pr_number, base_sha, head_sha)
+    finally:
+        lock.unlink()
