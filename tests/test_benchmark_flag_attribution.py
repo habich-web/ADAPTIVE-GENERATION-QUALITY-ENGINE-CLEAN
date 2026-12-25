@@ -31,3 +31,19 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
             del invalid[key]
             with self.assertRaises(ValueError):
                 classify_fixed_sweep_report(invalid)
+
+
+    def test_sweep_outcome(self):
+        from fps_runtime_comparison import assess_fixed_sweep_outcome
+        report = dict(mode="fixed camera, rendering only", order=["off","on","on","off"],
+                      baseline_flags=["RETRO_FPS_CACHED_WALL_ARRAYS"],
+                      flags=["RETRO_FPS_CACHED_WALL_ARRAYS","RETRO_FPS_WALL_VBO"],
+                      baseline_ms_per_frame=45.30759305555556,
+                      lod_ms_per_frame=56.97060444444445)
+        result = assess_fixed_sweep_outcome(report)
+        self.assertTrue(result["observed_fps_drop"])
+        self.assertAlmostEqual(result["fps_change_percent"], -20.47, places=2)
+        self.assertFalse(result["promotion_authorized"])
+        for value in (0, -1, True, float("nan"), float("inf"), None):
+            with self.assertRaises(ValueError):
+                assess_fixed_sweep_outcome(dict(report, lod_ms_per_frame=value))

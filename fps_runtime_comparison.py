@@ -72,3 +72,18 @@ def classify_fixed_sweep_report(report):
     result = classify_benchmark_flags(report["baseline_flags"], report["flags"])
     result["scope"] = "declared_settings_only"
     return result
+
+
+def assess_fixed_sweep_outcome(report):
+    """Advisory outcome from declared mean frame times, not authenticated evidence."""
+    result = classify_fixed_sweep_report(report)
+    old, new = report.get("baseline_ms_per_frame"), report.get("lod_ms_per_frame")
+    if any(type(v) not in (int, float) or not math.isfinite(v) or v <= 0
+           for v in (old, new)):
+        raise ValueError("positive finite mean frame times required")
+    delta = 100 * (old / new - 1)
+    if not math.isfinite(delta):
+        raise ValueError("nonfinite FPS change")
+    result.update(fps_change_percent=delta, observed_fps_drop=delta <= -5,
+                  threshold_percent=5, producer_authenticated=False)
+    return result
