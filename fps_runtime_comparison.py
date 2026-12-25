@@ -192,3 +192,15 @@ def fixed_sweep_evidence_id(raw):
     if not isinstance(raw, bytes) or not raw:
         raise ValueError("nonempty artifact bytes required")
     return hashlib.sha256(raw).hexdigest()
+
+
+def unique_fixed_sweep_artifacts(artifacts):
+    """Preserve first occurrence of exact bytes; do not infer independence."""
+    seen = set()
+    unique = []
+    for raw in artifacts:
+        identity = fixed_sweep_evidence_id(raw)
+        if identity not in seen:
+            seen.add(identity)
+            unique.append(raw)
+    return unique
