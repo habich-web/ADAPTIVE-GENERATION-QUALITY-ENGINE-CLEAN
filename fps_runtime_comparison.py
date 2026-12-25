@@ -104,3 +104,30 @@ def fixed_sweep_experiment_key(report):
         raise ValueError("positive frame count required")
     return (sha, device, context, frames, tuple(sorted(report["baseline_flags"])),
             tuple(sorted(report["flags"])))
+
+
+def validate_fixed_sweep_summary(report):
+    """Check declared rotation means against summary; no authenticity claim."""
+    classify_fixed_sweep_report(report)
+    rows = report.get("rotation_metrics")
+    if not isinstance(rows, list) or len(rows) != 4:
+        raise ValueError("four rotation metrics required")
+    def positive(value):
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            raise ValueError("positive finite timing required")
+        return value
+    means = []
+    for row, setting in zip(rows, report["order"]):
+        if not isinstance(row, dict) or row.get("setting") != setting:
+            raise ValueError("rotation setting mismatch")
+        means.append(positive(row.get("mean_ms")))
+    old = means[0]/2 + means[3]/2
+    new = means[1]/2 + means[2]/2
+    for field, expected in (("baseline_ms_per_frame", old), ("lod_ms_per_frame", new)):
+        if not math.isclose(positive(report.get(field)), expected, rel_tol=1e-9):
+            raise ValueError("summary mean mismatch")
+    delta = report.get("frame_time_change_percent")
+    if type(delta) not in (int, float) or not math.isfinite(delta) or not math.isclose(
+            delta, 100*(new/old-1), rel_tol=1e-9, abs_tol=1e-9):
+        raise ValueError("summary change mismatch")
+    return dict(summary_consistent=True, producer_authenticated=False, promotion_authorized=False)

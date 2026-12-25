@@ -64,3 +64,17 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
             del invalid[field]
             with self.assertRaises(ValueError):
                 fixed_sweep_experiment_key(invalid)
+
+
+    def test_sweep_summary_consistency(self):
+        from fps_runtime_comparison import validate_fixed_sweep_summary
+        report = dict(mode="fixed camera, rendering only", order=["off","on","on","off"],
+                      baseline_flags=[], flags=["RETRO_FPS_A"],
+                      rotation_metrics=[dict(setting=s,mean_ms=m) for s,m in
+                                        zip(["off","on","on","off"],[9,12,12,11])],
+                      baseline_ms_per_frame=10, lod_ms_per_frame=12,
+                      frame_time_change_percent=20)
+        self.assertTrue(validate_fixed_sweep_summary(report)["summary_consistent"])
+        for field in ("baseline_ms_per_frame","lod_ms_per_frame","frame_time_change_percent"):
+            with self.assertRaises(ValueError):
+                validate_fixed_sweep_summary(dict(report, **{field: 99}))
