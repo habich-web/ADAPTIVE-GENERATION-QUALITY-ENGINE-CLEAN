@@ -184,3 +184,11 @@ def save_fixed_sweep_history(path, reports):
         if temporary is not None and os.path.exists(temporary):
             os.unlink(temporary)
     return len(records)
+
+
+def fixed_sweep_evidence_id(raw):
+    """Identify exact duplicate artifact bytes, not independent measurements."""
+    import hashlib
+    if not isinstance(raw, bytes) or not raw:
+        raise ValueError("nonempty artifact bytes required")
+    return hashlib.sha256(raw).hexdigest()
