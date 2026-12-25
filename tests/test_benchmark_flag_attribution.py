@@ -47,3 +47,20 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
         for value in (0, -1, True, float("nan"), float("inf"), None):
             with self.assertRaises(ValueError):
                 assess_fixed_sweep_outcome(dict(report, lod_ms_per_frame=value))
+
+
+    def test_sweep_experiment_identity(self):
+        from fps_runtime_comparison import fixed_sweep_experiment_key
+        report = dict(mode="fixed camera, rendering only", order=["off","on","on","off"],
+                      executable_sha256="a"*64, device="GPU", context="camera",
+                      frames_per_run=360, baseline_flags=["RETRO_FPS_A"],
+                      flags=["RETRO_FPS_A","RETRO_FPS_B"])
+        key = fixed_sweep_experiment_key(report)
+        self.assertEqual(key, fixed_sweep_experiment_key(dict(report, flags=list(reversed(report["flags"])))))
+        self.assertNotEqual(key, fixed_sweep_experiment_key(dict(report, executable_sha256="b"*64)))
+        self.assertNotEqual(key, fixed_sweep_experiment_key(dict(report, context="other camera")))
+        for field in ("device","context","frames_per_run","executable_sha256"):
+            invalid = dict(report)
+            del invalid[field]
+            with self.assertRaises(ValueError):
+                fixed_sweep_experiment_key(invalid)

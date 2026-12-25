@@ -87,3 +87,20 @@ def assess_fixed_sweep_outcome(report):
     result.update(fps_change_percent=delta, observed_fps_drop=delta <= -5,
                   threshold_percent=5, producer_authenticated=False)
     return result
+
+
+def fixed_sweep_experiment_key(report):
+    """Identity of declared conditions, not proof of authenticity."""
+    import re
+    result = classify_fixed_sweep_report(report)
+    sha = report.get("executable_sha256")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise ValueError("valid executable SHA256 required")
+    device, context = report.get("device"), report.get("context")
+    if any(not isinstance(v, str) or not v.strip() for v in (device, context)):
+        raise ValueError("explicit device and context required")
+    frames = report.get("frames_per_run")
+    if type(frames) is not int or frames <= 0:
+        raise ValueError("positive frame count required")
+    return (sha, device, context, frames, tuple(sorted(report["baseline_flags"])),
+            tuple(sorted(report["flags"])))
