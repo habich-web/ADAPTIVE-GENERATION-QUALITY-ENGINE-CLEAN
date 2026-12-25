@@ -1,5 +1,5 @@
 import unittest
-from merge_recovery import advise_merge_recovery, recovery_attempt_key
+from merge_recovery import advise_merge_recovery, recovery_attempt_key, advise_with_recovery_history
 
 class MergeRecoveryTests(unittest.TestCase):
     def test_advice(self):
@@ -47,3 +47,17 @@ class MergeRecoveryTests(unittest.TestCase):
                     (*args[:2], "main", args[3]), (*args[:3], "b" * 39)):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 recovery_attempt_key(*bad)
+
+    def test_history_prevents_repeat(self):
+        evidence = dict(repository="owner/repo", pr_number=42, base_sha="a"*40,
+                        head_sha="b"*40, required_checks_passed=True,
+                        merge_http_status=405, base_changed=True, changed_files_match=True)
+        history = [["Owner/Repo", 42, "a"*40, "b"*40]]
+        self.assertEqual(advise_with_recovery_history(history=history, **evidence)["action"],
+                         "ESCALATE_NO_REPEAT")
+        result = advise_with_recovery_history(history=history, **dict(evidence, head_sha="c"*40))
+        self.assertEqual(result["action"], "PREPARE_FRESH_BRANCH_AND_RETEST")
+        self.assertFalse(result["merge_authorized"])
+        for bad in (None, {}, [["owner/repo", 42, "main", "b"*40]]):
+            with self.assertRaises(ValueError):
+                advise_with_recovery_history(history=bad, **evidence)
