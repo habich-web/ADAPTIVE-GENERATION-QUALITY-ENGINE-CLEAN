@@ -131,3 +131,19 @@ def validate_fixed_sweep_summary(report):
             delta, 100*(new/old-1), rel_tol=1e-9, abs_tol=1e-9):
         raise ValueError("summary change mismatch")
     return dict(summary_consistent=True, producer_authenticated=False, promotion_authorized=False)
+
+
+def fixed_sweep_ledger_record(report):
+    """Serializable advisory record; repeated measurements remain permitted."""
+    import hashlib
+    import json
+    key = fixed_sweep_experiment_key(report)
+    validate_fixed_sweep_summary(report)
+    outcome = assess_fixed_sweep_outcome(report)
+    identity = hashlib.sha256(json.dumps(key, separators=(",", ":"),
+                                         ensure_ascii=True).encode("ascii")).hexdigest()
+    return dict(schema_version=1, experiment_id=identity,
+                executable_sha256=report["executable_sha256"],
+                fps_change_percent=outcome["fps_change_percent"],
+                observed_fps_drop=outcome["observed_fps_drop"],
+                status="NOT_VERIFIED", promotion_authorized=False)
