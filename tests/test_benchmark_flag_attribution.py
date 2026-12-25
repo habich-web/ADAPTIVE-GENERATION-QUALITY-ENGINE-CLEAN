@@ -133,3 +133,11 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 save_fixed_sweep_history(path,[dict(report,frame_time_change_percent=99)])
             self.assertEqual(path.read_bytes(),before)
+
+    def test_sweep_evidence_identity(self):
+        from fps_runtime_comparison import fixed_sweep_evidence_id
+        self.assertEqual(fixed_sweep_evidence_id(b"report"),fixed_sweep_evidence_id(b"report"))
+        self.assertNotEqual(fixed_sweep_evidence_id(b"report"),fixed_sweep_evidence_id(b"report2"))
+        for invalid in (b"", "report", None):
+            with self.assertRaises(ValueError):
+                fixed_sweep_evidence_id(invalid)
