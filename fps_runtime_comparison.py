@@ -37,3 +37,25 @@ def compare_device_captures(baseline, candidate, baseline_log, candidate_log):
         for key, rate in result['slow_frame_rates'].items()
     }
     return result
+
+
+def classify_benchmark_flags(baseline_flags, candidate_flags):
+    """Classify declared changes, not causal proof or promotion evidence."""
+    def validated(flags):
+        if not isinstance(flags, (list, tuple)):
+            raise ValueError("explicit flag sequence required")
+        if any(not isinstance(flag, str) or not flag.startswith("RETRO_FPS_")
+               or not flag[10:] or not flag.isascii()
+               or not all(c.isupper() or c.isdigit() or c == "_" for c in flag)
+               for flag in flags):
+            raise ValueError("invalid benchmark flag")
+        if len(set(flags)) != len(flags):
+            raise ValueError("duplicate benchmark flag")
+        return set(flags)
+    before, after = validated(baseline_flags), validated(candidate_flags)
+    added, removed = sorted(after-before), sorted(before-after)
+    count = len(added)+len(removed)
+    return dict(added=added, removed=removed, changed_count=count,
+                classification=("unchanged" if count == 0 else
+                                "isolated" if count == 1 else "combined"),
+                status="NOT_VERIFIED", promotion_authorized=False)
