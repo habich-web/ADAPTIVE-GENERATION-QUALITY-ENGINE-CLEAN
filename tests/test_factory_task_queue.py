@@ -226,3 +226,12 @@ class ReplacementClaimTests(__import__("unittest").TestCase):
                  {"number": 205, "state": "closed", "body": "Replaces #201"},
                  {"number": 206, "state": "open", "body": "Discusses replaces #201"}]
         self.assertEqual(replacement_pr_pairs(pulls), ((201, 203),))
+
+    def test_competing_replacements_are_advisory(self):
+        from tools.factory_task_queue import competing_replacement_claims
+        pulls = [{"number": 201, "state": "open"},
+                 {"number": 204, "state": "open", "body": "Replaces #201"},
+                 {"number": 203, "state": "open", "body": "Replaces draft #201\nReplaces #201"},
+                 {"number": 205, "state": "closed", "body": "Replaces #201"}]
+        self.assertEqual(competing_replacement_claims(pulls), ((201, (203, 204)),))
+        self.assertEqual(competing_replacement_claims(pulls[:2]), ())

@@ -133,6 +133,15 @@ def replacement_pr_pairs(pulls):
     return tuple(sorted(pairs))
 
 
+def competing_replacement_claims(pulls):
+    """Advisory: multiple open candidates claim to replace the same PR."""
+    groups = {}
+    for previous, replacement in replacement_pr_pairs(pulls):
+        groups.setdefault(previous, set()).add(replacement)
+    return tuple((previous, tuple(sorted(candidates)))
+                 for previous, candidates in sorted(groups.items()) if len(candidates) > 1)
+
+
 def shared_declared_paths(issues, pulls):
     """Advisory only: exact declared paths of tasks linked to distinct open PRs."""
     scopes = {i["number"]: allowed_paths(i.get("body")) for i in issues
@@ -250,6 +259,9 @@ def main():
             summary.append("- WAIT: " + status)
         for previous, replacement in replacement_pr_pairs(pulls):
             summary.append(f"- REVIEW replacement claim: #{replacement} replaces #{previous}; verify before closure or merge")
+        for previous, candidates in competing_replacement_claims(pulls):
+            summary.append(f"- REVIEW competing replacements for #{previous}: " +
+                           ", ".join(f"#{n}" for n in candidates) + " (no automatic winner)")
         for task, candidates in shared_open_task_references(pulls):
             summary.append(f"- REVIEW shared task #{task}: " +
                            ", ".join(f"#{n}" for n in candidates) +
