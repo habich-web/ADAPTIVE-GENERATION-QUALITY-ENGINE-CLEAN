@@ -230,3 +230,14 @@ def measure_music_evidence(evidence):
     return {"factory": evidence["factory"], "revision": revision, "seed": seed,
             "report": report, "runtime_quality": "NOT_VERIFIED",
             "promotion_authorized": False}
+
+
+def measure_music_pair_alignment(melodies, rhythms):
+    """Advisory alignment of ordered note and duration sequences; not playback evidence."""
+    measure_melodic_diversity(melodies)
+    measure_rhythmic_diversity(rhythms)
+    aligned = sum(len(m) == len(r) for m, r in zip(melodies, rhythms))
+    return {"melody_count": len(melodies), "rhythm_count": len(rhythms),
+            "aligned_pair_count": aligned,
+            "all_aligned": len(melodies) == len(rhythms) == aligned,
+            "promotion_authorized": False, "listening_quality": "NOT_VERIFIED"}
