@@ -225,6 +225,12 @@ def ingest_fixed_sweep_artifacts(artifacts):
     def invalid_constant(value):
         raise ValueError("nonfinite JSON constant")
 
+    def finite_float(value):
+        parsed = float(value)
+        if not math.isfinite(parsed):
+            raise ValueError("nonfinite JSON number")
+        return parsed
+
     raw_artifacts = []
     for raw in artifacts:
         if len(raw_artifacts) >= 256:
@@ -238,6 +244,7 @@ def ingest_fixed_sweep_artifacts(artifacts):
         try:
             report = json.loads(raw.decode("utf-8"),
                                 object_pairs_hook=unique_keys,
+                                parse_float=finite_float,
                                 parse_constant=invalid_constant)
             record = fixed_sweep_ledger_record(report)
         except (UnicodeError, RecursionError, OverflowError) as exc:

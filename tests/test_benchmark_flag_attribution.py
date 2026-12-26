@@ -174,6 +174,8 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
         self.assertEqual(result["status"], "NOT_VERIFIED")
         for invalid in (b"", b"not-json", b"\\xff", raw[:-1]+b',"mode":"duplicate"}',
                         raw[:-1]+b',"extra":NaN}', b"x"*(1024*1024+1),
+                        raw[:-1]+b',"extra":1e999}',
+                        raw[:-1]+b',"extra":{"nested":-1e999}}',
                         json.dumps(dict(report, baseline_ms_per_frame=10**400)).encode()):
             with self.assertRaises(ValueError):
                 ingest_fixed_sweep_artifacts([raw, invalid])
