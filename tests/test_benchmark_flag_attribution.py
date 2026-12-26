@@ -148,3 +148,36 @@ class BenchmarkFlagAttributionTests(unittest.TestCase):
         self.assertEqual(unique_fixed_sweep_artifacts([]), [])
         with self.assertRaises(ValueError):
             unique_fixed_sweep_artifacts([b"a", b""])
+
+
+    def test_ingest_fixed_sweep_artifacts(self):
+        import json
+        from fps_runtime_comparison import ingest_fixed_sweep_artifacts, fixed_sweep_evidence_id
+        report = dict(mode="fixed camera, rendering only", order=["off","on","on","off"],
+                      executable_sha256="a"*64, device="GPU", context="camera",
+                      frames_per_run=360, baseline_flags=[], flags=["RETRO_FPS_A"],
+                      rotation_metrics=[dict(setting=s,mean_ms=m) for s,m in
+                                        zip(["off","on","on","off"],[10,12,12,10])],
+                      baseline_ms_per_frame=10, lod_ms_per_frame=12,
+                      frame_time_change_percent=20)
+        raw = json.dumps(report).encode()
+        other = json.dumps(report, indent=2).encode()
+        result = ingest_fixed_sweep_artifacts([raw, raw, other])
+        self.assertEqual(result["supplied_artifacts"], 3)
+        self.assertEqual(result["exact_duplicates"], 1)
+        self.assertEqual([r["artifact_sha256"] for r in result["records"]],
+                         [fixed_sweep_evidence_id(raw), fixed_sweep_evidence_id(other)])
+        self.assertEqual(result["records"][0]["experiment_id"],
+                         result["records"][1]["experiment_id"])
+        self.assertFalse(result["producer_authenticated"])
+        self.assertFalse(result["promotion_authorized"])
+        self.assertEqual(result["status"], "NOT_VERIFIED")
+        for invalid in (b"", b"not-json", b"\\xff", raw[:-1]+b',"mode":"duplicate"}',
+                        raw[:-1]+b',"extra":NaN}', b"x"*(1024*1024+1),
+                        raw[:-1]+b',"extra":1e999}',
+                        raw[:-1]+b',"extra":{"nested":-1e999}}',
+                        json.dumps(dict(report, baseline_ms_per_frame=10**400)).encode()):
+            with self.assertRaises(ValueError):
+                ingest_fixed_sweep_artifacts([raw, invalid])
+        with self.assertRaises(ValueError):
+            ingest_fixed_sweep_artifacts([raw]*257)

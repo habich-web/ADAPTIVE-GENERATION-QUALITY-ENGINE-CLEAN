@@ -204,3 +204,54 @@ def unique_fixed_sweep_artifacts(artifacts):
             seen.add(identity)
             unique.append(raw)
     return unique
+
+
+def ingest_fixed_sweep_artifacts(artifacts):
+    """Validate unique UTF-8 JSON artifacts into advisory ledger records.
+
+    Exact-byte deduplication is not proof of independent measurements or
+    producer identity. The caller must bind trusted CI provenance separately.
+    """
+    import json
+
+    def unique_keys(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("duplicate JSON key")
+            result[key] = value
+        return result
+
+    def invalid_constant(value):
+        raise ValueError("nonfinite JSON constant")
+
+    def finite_float(value):
+        parsed = float(value)
+        if not math.isfinite(parsed):
+            raise ValueError("nonfinite JSON number")
+        return parsed
+
+    raw_artifacts = []
+    for raw in artifacts:
+        if len(raw_artifacts) >= 256:
+            raise ValueError("too many benchmark artifacts")
+        if not isinstance(raw, bytes) or len(raw) > 1024 * 1024:
+            raise ValueError("bounded benchmark artifact bytes required")
+        raw_artifacts.append(raw)
+
+    records = []
+    for raw in unique_fixed_sweep_artifacts(raw_artifacts):
+        try:
+            report = json.loads(raw.decode("utf-8"),
+                                object_pairs_hook=unique_keys,
+                                parse_float=finite_float,
+                                parse_constant=invalid_constant)
+            record = fixed_sweep_ledger_record(report)
+        except (UnicodeError, RecursionError, OverflowError) as exc:
+            raise ValueError("invalid benchmark JSON") from exc
+        record["artifact_sha256"] = fixed_sweep_evidence_id(raw)
+        records.append(record)
+    return dict(records=records, supplied_artifacts=len(raw_artifacts),
+                exact_duplicates=len(raw_artifacts) - len(records),
+                producer_authenticated=False, status="NOT_VERIFIED",
+                promotion_authorized=False)
