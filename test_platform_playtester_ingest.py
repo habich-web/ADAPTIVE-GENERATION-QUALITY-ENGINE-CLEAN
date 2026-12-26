@@ -101,3 +101,72 @@ class BrowserEvidenceTests(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
+class CampaignEvidenceTests(unittest.TestCase):
+    def campaign(self):
+        expected=[{'seed':42,'theme':'forest','heroClass':'skybound'},
+                  {'seed':101,'theme':'ember','heroClass':'skybound'},
+                  {'seed':303,'theme':'twilight','heroClass':'skybound'}]
+        stages=[]; attempts=[]
+        for i,ident in enumerate(expected):
+            raw=fixture(ident['heroClass'],ident['theme'],ident['seed'])
+            stage_id=dict(ident,stage=i,rootSeed=42,rootTheme='forest',count=3)
+            stages.append({'identity':stage_id,'result':raw['result']})
+            row=raw['snapshot']['attempts'][0]
+            row['attempt_id']=f'attempt-{i+1}'
+            row['context'].update(stage=i,rootSeed=42,rootTheme='forest')
+            attempts.append(row)
+        campaign={'kind':'sequential-input-only-campaign-attempt','full_campaign_verified':True,
+                  'stages_completed':3,'result':{'status':'COMPLETED','completed':True,'stages':stages},
+                  'snapshot':dict(fixture()['snapshot'],attempts=attempts)}
+        return campaign,expected
+
+    def test_completed_campaign_is_advisory_only(self):
+        from platform_playtester_ingest import assess_campaign
+        campaign,expected=self.campaign()
+        result=assess_campaign(campaign,expected,'precision')
+        self.assertEqual(result['consistent_completed_stages'],3)
+        self.assertFalse(result['full_campaign_verified'])
+        self.assertFalse(result['promotion_authorized'])
+        self.assertEqual(result['status'],'NOT_VERIFIED')
+
+    def test_inconsistent_campaign_rejected(self):
+        from platform_playtester_ingest import assess_campaign
+        changes=[
+            lambda r:r['result']['stages'].reverse(),
+            lambda r:r['result']['stages'][1]['identity'].update(seed=999),
+            lambda r:r['result']['stages'][1]['identity'].update(stage=True),
+            lambda r:r['result']['stages'][1]['result'].update(bossHealth=1),
+            lambda r:r['snapshot']['attempts'][1]['context'].update(rootSeed=88),
+            lambda r:r['snapshot']['attempts'][1].update(attempt_id='attempt-1'),
+            lambda r:r['snapshot']['attempts'][1].update(reason='stopped'),
+            lambda r:r['snapshot']['attempts'][1].update(frames=999),
+            lambda r:r['snapshot'].update(overflow=True),
+            lambda r:r.update(stages_completed=True),
+        ]
+        for change in changes:
+            campaign,expected=self.campaign();change(campaign)
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                assess_campaign(campaign,expected,'precision')
+        campaign,expected=self.campaign()
+        with self.assertRaises(ValueError):
+            assess_campaign(campaign,expected[::-1],'precision')
+        with self.assertRaises(ValueError):
+            assess_campaign(campaign,expected,'momentum')
+
+    def test_opt_in_bundle_campaign(self):
+        c,expected=self.campaign()
+        entries=members([fixture()])
+        entries['campaign-playtester-summary.json']=json.dumps(c)
+        with tempfile.TemporaryDirectory() as d:
+            archive=Path(d)/'evidence.zip'
+            with ZipFile(archive,'w') as z:
+                for name,data in entries.items(): z.writestr(name,data)
+            digest=hashlib.sha256(archive.read_bytes()).hexdigest()
+            legacy=load_bundle(archive,digest,REV,123,[CASE])
+            self.assertNotIn('campaign_advisory',legacy)
+            result=load_bundle(archive,digest,REV,123,[CASE],
+                               expected_campaign=expected,expected_campaign_profile='precision')
+            self.assertEqual(result['campaign_advisory']['consistent_completed_stages'],3)
+            self.assertFalse(result['full_campaign_verified'])
+            self.assertFalse(result['promotion_authorized'])

@@ -52,51 +52,106 @@ def decode_json(data):
         return parsed
     return json.loads(data,object_pairs_hook=pairs,parse_constant=invalid,parse_float=finite_float)
 
-def assess_case(raw):
-    require(isinstance(raw,dict) and raw.get('kind')=='bounded-input-only-stage-attempt'
-            and raw.get('full_campaign_verified') is False,'invalid stage scope')
-    identity=raw.get('identity')
-    require(isinstance(identity,dict),'missing identity')
-    hero,theme,seed=identity.get('heroClass'),identity.get('theme'),identity.get('seed')
-    require(isinstance(hero,str) and hero in HERO_HEALTH and isinstance(theme,str)
-            and theme in THEMES and integer(seed),'invalid stage identity')
-    result,snap=raw.get('result'),raw.get('snapshot')
-    require(isinstance(result,dict) and isinstance(snap,dict),'missing result or snapshot')
+def validate_result(result):
+    require(isinstance(result,dict),'missing result')
     status=result.get('status')
     require(isinstance(status,str) and status in OUTCOMES and isinstance(result.get('policy'),str)
             and bool(re.fullmatch(r'route-sentinel-v[1-9]\d*',result['policy'])),'invalid outcome')
     completed=status=='COMPLETED'
     steps=result.get('steps')
-    require(result.get('completed') is completed and raw.get('full_stage_verified') is completed
+    require(result.get('completed') is completed
             and integer(steps,1,5000) and integer(result.get('checkpoint'),0,3)
             and integer(result.get('deaths'),0,steps) and integer(result.get('furthestX'))
             and integer(result.get('bossHealth')) and (not completed or result['bossHealth']==0),
             'inconsistent stage result')
-    require(type(snap.get('schema')) is int and snap['schema']==1 and snap.get('kind')=='stage-attempts'
+    return status,completed,steps
+
+def validate_snapshot(snap,count):
+    require(isinstance(snap,dict) and type(snap.get('schema')) is int
+            and snap['schema']==1 and snap.get('kind')=='stage-attempts'
             and snap.get('producer_authenticated') is False and snap.get('overflow') is False
             and 'active' in snap and snap['active'] is None,'invalid attempt snapshot')
-    attempts=snap.get('attempts')
-    require(isinstance(attempts,list) and len(attempts)==1 and isinstance(attempts[0],dict),
-            'expected one finished attempt')
-    row=attempts[0]
-    require(row.get('attempt_id')=='attempt-1' and type(row.get('completed')) is int
+    rows=snap.get('attempts')
+    require(isinstance(rows,list) and len(rows)==count and all(isinstance(row,dict) for row in rows),
+            'unexpected finished-attempt count')
+    return rows
+
+def validate_attempt(row,attempt_id,completed,steps,identity,stage,root_seed,root_theme,profile=None):
+    require(row.get('attempt_id')==attempt_id and type(row.get('completed')) is int
             and row['completed']==int(completed) and type(row.get('frames')) is int and row['frames']==steps
             and row.get('reason')==('portal' if completed else 'stopped'),'inconsistent attempt outcome')
     require(all(integer(row.get(k)) for k in FIELDS[2:])
             and row['landings']<=row['jumps']<=steps,'invalid attempt counters')
     ctx=row.get('context')
+    hero,theme,seed=identity['heroClass'],identity['theme'],identity['seed']
     require(isinstance(ctx,dict) and type(ctx.get('seed')) is int and ctx['seed']==seed
-            and type(ctx.get('rootSeed')) is int and ctx['rootSeed']==seed
-            and ctx.get('hero')==hero and ctx.get('theme')==theme and ctx.get('rootTheme')==theme
-            and type(ctx.get('stage')) is int and ctx['stage']==0 and ctx.get('mode')=='campaign'
+            and type(ctx.get('rootSeed')) is int and ctx['rootSeed']==root_seed
+            and ctx.get('hero')==hero and ctx.get('theme')==theme and ctx.get('rootTheme')==root_theme
+            and type(ctx.get('stage')) is int and ctx['stage']==stage and ctx.get('mode')=='campaign'
             and isinstance(ctx.get('profile'),str) and ctx['profile'] in PROFILES
+            and (profile is None or ctx['profile']==profile)
             and type(ctx.get('startingHealth')) is int and ctx['startingHealth']==HERO_HEALTH[hero],
-            'actual stage context does not match requested fresh-stage identity')
+            'actual stage context does not match expected identity')
+    return ctx
+
+def stage_identity(identity):
+    require(isinstance(identity,dict),'missing identity')
+    hero,theme,seed=identity.get('heroClass'),identity.get('theme'),identity.get('seed')
+    require(isinstance(hero,str) and hero in HERO_HEALTH and isinstance(theme,str)
+            and theme in THEMES and integer(seed),'invalid stage identity')
+    return {'heroClass':hero,'theme':theme,'seed':seed}
+
+def assess_case(raw):
+    require(isinstance(raw,dict) and raw.get('kind')=='bounded-input-only-stage-attempt'
+            and raw.get('full_campaign_verified') is False,'invalid stage scope')
+    identity=stage_identity(raw.get('identity'))
+    hero,theme,seed=identity['heroClass'],identity['theme'],identity['seed']
+    result=raw.get('result')
+    status,completed,steps=validate_result(result)
+    require(raw.get('full_stage_verified') is completed,'inconsistent stage scope')
+    row=validate_snapshot(raw.get('snapshot'),1)[0]
+    ctx=validate_attempt(row,'attempt-1',completed,steps,identity,0,seed,theme)
     label=f'{theme}-{seed}-{hero}'
-    return label,dict(identity={'heroClass':hero,'theme':theme,'seed':seed},profile=ctx['profile'],
+    return label,dict(identity=identity,profile=ctx['profile'],
                       policy=result['policy'],outcome=status,completed=completed,frames=steps,
                       checkpoint=result['checkpoint'],boss_health=result['bossHealth'],deaths=result['deaths'],
                       counters={k:row[k] for k in FIELDS[1:]}),row
+
+def assess_campaign(raw,expected_stages,expected_profile):
+    """Check a completed three-stage campaign claim against externally supplied identities.
+
+    Does not authenticate the producer, replay inputs, or authorize a release.
+    Incomplete campaigns are intentionally outside this first advisory slice.
+    """
+    require(type(expected_stages) is list and len(expected_stages)==3
+            and isinstance(expected_profile,str) and expected_profile in PROFILES,
+            'exact expected campaign identities and profile required')
+    expected=[stage_identity(i) for i in expected_stages]
+    require(all(set(i)=={'heroClass','theme','seed'} for i in expected_stages)
+            and all(i['heroClass']==expected[0]['heroClass'] for i in expected),
+            'invalid expected campaign identity')
+    root=expected[0]
+    require(isinstance(raw,dict) and raw.get('kind')=='sequential-input-only-campaign-attempt'
+            and raw.get('full_campaign_verified') is True and type(raw.get('stages_completed')) is int
+            and raw['stages_completed']==3,'unsupported campaign scope')
+    result=raw.get('result')
+    require(isinstance(result,dict) and result.get('status')=='COMPLETED'
+            and result.get('completed') is True and isinstance(result.get('stages'),list)
+            and len(result['stages'])==3,'inconsistent campaign result')
+    rows=validate_snapshot(raw.get('snapshot'),3)
+    for index,(stage,row,identity) in enumerate(zip(result['stages'],rows,expected)):
+        require(isinstance(stage,dict),'missing campaign stage')
+        actual=stage.get('identity')
+        require(stage_identity(actual)==identity and type(actual.get('stage')) is int
+                and actual['stage']==index and type(actual.get('rootSeed')) is int
+                and actual['rootSeed']==root['seed'] and actual.get('rootTheme')==root['theme']
+                and type(actual.get('count')) is int and actual['count']==3,'campaign stage identity mismatch')
+        status,completed,steps=validate_result(stage.get('result'))
+        require(completed,'incomplete campaign stage')
+        validate_attempt(row,f'attempt-{index+1}',completed,steps,identity,index,
+                         root['seed'],root['theme'],expected_profile)
+    return dict(validation='PASS',status='NOT_VERIFIED',consistent_completed_stages=3,
+                full_campaign_verified=False,producer_authenticated=False,promotion_authorized=False)
 
 def check_csv(data,row):
     reader=csv.reader(io.StringIO(data.decode('utf-8-sig'),newline=''),strict=True)
@@ -105,7 +160,8 @@ def check_csv(data,row):
             and records[1]==[str(row[k]) for k in FIELDS],
             'CSV does not match recorded attempt')
 
-def load_bundle(path,expected_sha256,revision,run_id,expected_cases=None):
+def load_bundle(path,expected_sha256,revision,run_id,expected_cases=None,*,
+                expected_campaign=None,expected_campaign_profile=None):
     require(isinstance(expected_sha256,str) and bool(re.fullmatch('[a-f0-9]{64}',expected_sha256)),
             'expected SHA-256 required')
     require(isinstance(revision,str) and bool(re.fullmatch('[a-f0-9]{40}',revision))
@@ -138,13 +194,19 @@ def load_bundle(path,expected_sha256,revision,run_id,expected_cases=None):
         if expected_cases is not None:
             require(len(expected_cases)==len(set(expected_cases)) and set(expected_cases)==set(cases),
                     'unexpected stage coverage')
-    return dict(validation='PASS',status='NOT_VERIFIED',promotion_authorized=False,
+        campaign=None
+        if expected_campaign is not None or expected_campaign_profile is not None:
+            campaign=assess_campaign(decode_json(read_member(archive,'campaign-playtester-summary.json',MAX_SUMMARY)),
+                                     expected_campaign,expected_campaign_profile)
+    report=dict(validation='PASS',status='NOT_VERIFIED',promotion_authorized=False,
                 producer_authenticated=False,full_campaign_verified=False,
                 sha256=digest,provided_revision=revision,provided_run_id=run_id,
                 expected_coverage_checked=expected_cases is not None,
                 stages=len(cases),completed=sum(c['completed'] for c in cases.values()),
                 outcomes={name:cases[name]['outcome'] for name in sorted(cases)},
                 cases=cases)
+    if campaign is not None: report['campaign_advisory']=campaign
+    return report
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
