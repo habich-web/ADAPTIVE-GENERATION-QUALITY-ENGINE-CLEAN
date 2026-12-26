@@ -130,6 +130,23 @@ class CampaignEvidenceTests(unittest.TestCase):
         self.assertFalse(result['promotion_authorized'])
         self.assertEqual(result['status'],'NOT_VERIFIED')
 
+    def test_campaign_accepts_valid_carried_health_without_proving_continuity(self):
+        from platform_playtester_ingest import assess_campaign
+        campaign,expected=self.campaign()
+        campaign['snapshot']['attempts'][1]['context']['startingHealth']=2
+        result=assess_campaign(campaign,expected,'precision')
+        self.assertEqual(result['consistent_completed_stages'],3)
+        self.assertFalse(result['carry_health_continuity_verified'])
+        self.assertFalse(result['promotion_authorized'])
+
+    def test_campaign_rejects_impossible_starting_health(self):
+        from platform_playtester_ingest import assess_campaign
+        for index,health in ((0,2),(1,1),(2,4),(1,True)):
+            campaign,expected=self.campaign()
+            campaign['snapshot']['attempts'][index]['context']['startingHealth']=health
+            with self.subTest(stage=index,health=health),self.assertRaises(ValueError):
+                assess_campaign(campaign,expected,'precision')
+
     def test_inconsistent_campaign_rejected(self):
         from platform_playtester_ingest import assess_campaign
         changes=[

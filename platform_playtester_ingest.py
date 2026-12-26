@@ -90,7 +90,8 @@ def validate_attempt(row,attempt_id,completed,steps,identity,stage,root_seed,roo
             and type(ctx.get('stage')) is int and ctx['stage']==stage and ctx.get('mode')=='campaign'
             and isinstance(ctx.get('profile'),str) and ctx['profile'] in PROFILES
             and (profile is None or ctx['profile']==profile)
-            and type(ctx.get('startingHealth')) is int and ctx['startingHealth']==HERO_HEALTH[hero],
+            and type(ctx.get('startingHealth')) is int
+            and (HERO_HEALTH[hero] if stage==0 else 2)<=ctx['startingHealth']<=HERO_HEALTH[hero],
             'actual stage context does not match expected identity')
     return ctx
 
@@ -122,6 +123,8 @@ def assess_campaign(raw,expected_stages,expected_profile):
 
     Does not authenticate the producer, replay inputs, or authorize a release.
     Incomplete campaigns are intentionally outside this first advisory slice.
+    Later stages may carry 2..max health; prior terminal health is not part of
+    this evidence, so exact carry continuity cannot be independently checked.
     """
     require(type(expected_stages) is list and len(expected_stages)==3
             and isinstance(expected_profile,str) and expected_profile in PROFILES,
@@ -151,7 +154,8 @@ def assess_campaign(raw,expected_stages,expected_profile):
         validate_attempt(row,f'attempt-{index+1}',completed,steps,identity,index,
                          root['seed'],root['theme'],expected_profile)
     return dict(validation='PASS',status='NOT_VERIFIED',consistent_completed_stages=3,
-                full_campaign_verified=False,producer_authenticated=False,promotion_authorized=False)
+                full_campaign_verified=False,carry_health_continuity_verified=False,
+                producer_authenticated=False,promotion_authorized=False)
 
 def check_csv(data,row):
     reader=csv.reader(io.StringIO(data.decode('utf-8-sig'),newline=''),strict=True)
