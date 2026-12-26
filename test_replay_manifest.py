@@ -47,5 +47,47 @@ class ReplayManifestTests(unittest.TestCase):
         self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=1, action="jump", pressed=1)])))
         self.assertIsNone(replay_identity(dict(self.m, events=[dict(frame=2, action="jump", pressed=True), self.m["events"][0]])))
 
+    def test_v1_identity_backwards_compatible(self):
+        self.assertEqual(replay_identity(self.m),
+                         "56b148233f42f4abfb13dc0c32621568557f02a2a435d709d65daa917337fd58")
+        from replay_manifest import describe_replay
+        self.assertFalse(describe_replay(self.m)["settings_bound"])
+
+    def test_v2_settings_digest_binds_identity(self):
+        from replay_manifest import describe_replay
+        v2 = dict(self.m, version=2, settings_sha256="b"*64, environment=None)
+        result = describe_replay(v2)
+        self.assertEqual(result["scope"], "simulation-input-only")
+        self.assertTrue(result["settings_bound"])
+        self.assertFalse(result["replay_verified"])
+        self.assertFalse(result["promotion_authorized"])
+        self.assertNotEqual(result["identity"], replay_identity(dict(v2, settings_sha256="c"*64)))
+        for invalid in ("", "b"*63, "G"*64, True, {"token": "not allowed"}):
+            self.assertIsNone(replay_identity(dict(v2, settings_sha256=invalid)))
+
+    def test_v2_environment_dependent_classification(self):
+        from replay_manifest import describe_replay
+        for factory, failure, backend in (("fps", "renderer", "opengl"),
+                                          ("platform", "browser", "chromium")):
+            env = dict(backend=backend, version="123.0.1", viewport=[1280,720],
+                       device_sha256=None)
+            m = dict(self.m, version=2, factory=factory, failure=failure,
+                     settings_sha256="b"*64, environment=env)
+            result = describe_replay(m)
+            self.assertEqual(result["scope"], "environment-dependent")
+            self.assertEqual(result["status"], "NOT_VERIFIED")
+            self.assertFalse(result["replay_verified"])
+            self.assertFalse(result["promotion_authorized"])
+            self.assertNotEqual(result["identity"], replay_identity(dict(m, environment=dict(env, viewport=[640,480]))))
+            self.assertEqual(result["identity"], replay_identity(dict(m, environment=dict(reversed(list(env.items()))))))
+            for invalid in (None, dict(env, backend="unknown"), dict(env, version="free text"),
+                            dict(env, viewport=[True,720]), dict(env, viewport=[0,720]),
+                            dict(env, viewport=[1280,16385]), dict(env, device_sha256="raw device name"),
+                            dict(env, token="not allowed")):
+                self.assertIsNone(replay_identity(dict(m, environment=invalid)))
+            self.assertIsNone(replay_identity(dict(m, failure="simulation")))
+            self.assertIsNone(replay_identity(dict(m, failure="browser" if factory=="fps" else "renderer")))
+            self.assertIsNone(replay_identity(dict(m, environment=None)))
+
 if __name__ == "__main__":
     unittest.main()
