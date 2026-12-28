@@ -74,20 +74,20 @@ class QueueTests(unittest.TestCase):
 
     def test_open_linked_task_is_not_selected_again(self):
         issues = [self.issue(1, "P0: urgent"), self.issue(2)]
-        pulls = [{"state": "open", "body": "Refs #1", "head": {"ref": "fix/manual"}}]
-        self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 2)
+        pulls = [{"number": 12, "state": "open", "body": "Refs #1", "head": {"ref": "fix/manual"}}]
+        self.assertEqual(select_one("repo", issues, pulls, {12: {"src/other.cpp"}})[0]["number"], 2)
         pulls[0]["state"] = "closed"
         self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 1)
 
     def test_manual_branch_task_reference_prevents_duplicate_selection(self):
         issues = [self.issue(1, "P0: urgent"), self.issue(2)]
-        pull = {"state": "open", "head": {"ref": "fix/issue-1-renderer"}}
-        self.assertEqual(select_one("repo", issues, [pull])[0]["number"], 2)
+        pull = {"number": 12, "state": "open", "head": {"ref": "fix/issue-1-renderer"}}
+        self.assertEqual(select_one("repo", issues, [pull], {12: {"src/other.cpp"}})[0]["number"], 2)
         pull["head"]["ref"] = "fix/notissue-1-renderer"
-        self.assertEqual(select_one("repo", issues, [pull])[0]["number"], 1)
+        self.assertEqual(select_one("repo", issues, [pull], {12: {"src/other.cpp"}})[0]["number"], 1)
         pull["head"]["ref"] = "fix/issue-1-renderer"
         pull["state"] = "closed"
-        self.assertEqual(select_one("repo", issues, [pull])[0]["number"], 1)
+        self.assertEqual(select_one("repo", issues, [pull], {12: {"src/other.cpp"}})[0]["number"], 1)
 
     def test_shared_declared_paths_advisory(self):
         from tools.factory_task_queue import shared_declared_paths
@@ -104,8 +104,8 @@ class QueueTests(unittest.TestCase):
 
     def test_multiple_local_links(self):
         issues = [self.issue(1), self.issue(2), self.issue(3)]
-        pulls = [{"state": "open", "body": "Refs #1, #2", "head": {"ref": "fix/manual"}}]
-        self.assertEqual(select_one("repo", issues, pulls)[0]["number"], 3)
+        pulls = [{"number": 12, "state": "open", "body": "Refs #1, #2", "head": {"ref": "fix/manual"}}]
+        self.assertEqual(select_one("repo", issues, pulls, {12: {"src/other.cpp"}})[0]["number"], 3)
 
     def test_shared_task_reference_advisory_is_deterministic(self):
         from tools.factory_task_queue import shared_open_task_references
@@ -160,7 +160,7 @@ class QueueTests(unittest.TestCase):
             selected, status = select_one("repo", issues, order)
             self.assertIsNone(selected)
             self.assertEqual(status, "paused: an agent PR is already open (2 active): #3, #9")
-        selected, status = select_one("repo", issues, pulls[2:])
+        selected, status = select_one("repo", issues, pulls[2:], {4: {"src/other.cpp"}})
         self.assertEqual(selected["number"], 1)
         self.assertEqual(status, "eligible")
 
@@ -213,10 +213,6 @@ class QueueTests(unittest.TestCase):
             return get(url)
         self.assertEqual(changed_path_overlap("root", pulls, malformed), ((), (1,)))
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ReplacementClaimTests(__import__("unittest").TestCase):
     def test_explicit_open_replacements_only(self):
         from tools.factory_task_queue import replacement_pr_pairs
@@ -235,3 +231,57 @@ class ReplacementClaimTests(__import__("unittest").TestCase):
                  {"number": 205, "state": "closed", "body": "Replaces #201"}]
         self.assertEqual(competing_replacement_claims(pulls), ((201, (203, 204)),))
         self.assertEqual(competing_replacement_claims(pulls[:2]), ())
+
+class ManualWriterScopeTests(unittest.TestCase):
+    def issue(self, number, path, title="P1: task"):
+        return {"number": number, "state": "open", "title": title,
+                "labels": [{"name": "agent-ready"}], "body": "Agent allowed files: " + path}
+
+    def manual(self, number=307):
+        return {"number": number, "state": "open", "head": {"ref": "review/issue-58-mobile-visibility-chrome",
+                "sha": "a"}, "base": {"sha": "b"}}
+
+    def test_unknown_manual_writer_scope_pauses_queue(self):
+        selected, status = select_one("repo", [self.issue(1, "tests/chrome_smoke.py")], [self.manual()])
+        self.assertIsNone(selected)
+        self.assertIn("scope not verified", status)
+
+    def test_overlapping_manual_writer_blocks_candidate_but_disjoint_one_can_continue(self):
+        pulls = [self.manual()]
+        issues = [self.issue(1, "tests/chrome_smoke.py", "P0: urgent"), self.issue(2, "generator.js")]
+        selected, status = select_one("repo", issues, pulls, {307: {"tests/chrome_smoke.py"}})
+        self.assertEqual(selected["number"], 2)
+        self.assertEqual(status, "eligible")
+        selected, status = select_one("repo", issues[:1], pulls, {307: {"tests/chrome_smoke.py"}})
+        self.assertIsNone(selected)
+        self.assertIn("overlap", status)
+
+    def test_missing_one_pr_scope_blocks_even_with_other_verified_paths(self):
+        selected, status = select_one("repo", [self.issue(1, "generator.js")],
+                                      [self.manual(), self.manual(308)], {307: {"tests/chrome_smoke.py"}})
+        self.assertIsNone(selected)
+        self.assertIn("#308", status)
+
+    def test_exact_head_base_scan_reused_for_selection_and_overlap(self):
+        from tools.factory_task_queue import scan_open_pr_paths, overlaps_from_paths
+        pull = self.manual()
+        calls = []
+        def get(url):
+            calls.append(url)
+            if "/files?" in url:
+                return [{"filename": "new.js", "status": "renamed", "previous_filename": "old.js"}]
+            return pull
+        paths, incomplete = scan_open_pr_paths("root", [pull], get)
+        self.assertEqual(paths, {307: {"new.js", "old.js"}})
+        self.assertEqual(incomplete, ())
+        self.assertEqual(overlaps_from_paths(paths), ())
+        self.assertIsNone(select_one("repo", [self.issue(1, "old.js")], [pull], paths)[0])
+        self.assertEqual(len(calls), 2)
+        changed = dict(pull, head={"ref":"review/x", "sha":"moved"})
+        paths, incomplete = scan_open_pr_paths("root", [pull], lambda url: get(url) if "/files?" in url else changed)
+        self.assertEqual(incomplete, (307,))
+        self.assertIsNone(select_one("repo", [self.issue(1, "other.js")], [pull], paths)[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

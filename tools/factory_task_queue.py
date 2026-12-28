@@ -158,9 +158,9 @@ def shared_declared_paths(issues, pulls):
                  if len(numbers) > 1)
 
 
-def changed_path_overlap(root, pulls, get=github_json):
-    """Bounded advisory scan; incomplete PRs are explicitly reported."""
-    by_path, incomplete = {}, []
+def scan_open_pr_paths(root, pulls, get=github_json):
+    """Bounded exact-head/base changed-file scan; missing scope stays unknown."""
+    paths_by_pr, incomplete = {}, []
     for pull in pulls:
         n = pull.get("number")
         if pull.get("state") != "open" or type(n) is not int or n <= 0:
@@ -200,10 +200,26 @@ def changed_path_overlap(root, pulls, get=github_json):
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             incomplete.append(n)
             continue
+        if not paths:
+            incomplete.append(n)
+            continue
+        paths_by_pr[n] = paths
+    return paths_by_pr, tuple(sorted(set(incomplete)))
+
+
+def overlaps_from_paths(paths_by_pr):
+    """Reuse the same verified scan for advisory overlap reporting."""
+    by_path = {}
+    for number, paths in paths_by_pr.items():
         for path in paths:
-            by_path.setdefault(path, set()).add(n)
-    return (tuple((p, tuple(sorted(ns))) for p, ns in sorted(by_path.items()) if len(ns) > 1),
-            tuple(sorted(set(incomplete))))
+            by_path.setdefault(path, set()).add(number)
+    return tuple((p, tuple(sorted(ns))) for p, ns in sorted(by_path.items()) if len(ns) > 1)
+
+
+def changed_path_overlap(root, pulls, get=github_json):
+    """Compatibility wrapper for existing callers."""
+    paths, incomplete = scan_open_pr_paths(root, pulls, get)
+    return overlaps_from_paths(paths), incomplete
 
 
 def external_blocked_tasks(issues):
@@ -212,7 +228,7 @@ def external_blocked_tasks(issues):
                         if i.get("state") == "open" and "pull_request" not in i
                         and has_external_dependency(i.get("body"))))
 
-def select_one(repo, issues, pulls):
+def select_one(repo, issues, pulls, verified_paths=None):
     active = [p for p in pulls if p.get("state") == "open" and
               p.get("head", {}).get("ref", "").startswith(WRITER_PREFIXES)]
     if active:
@@ -238,9 +254,24 @@ def select_one(repo, issues, pulls):
         candidates.append((issue_priority(issue), 0 if "agent-ready" in labels else 1,
                            issue["number"], issue, paths))
     candidates.sort(key=lambda row: row[:3])
+    if not candidates:
+        return None, "no unblocked, scoped, approved task"
+    # Manual/review branches are writers too. Unknown exact-head/base scope
+    # cannot prove a disjoint task, and drafts are not exempt by default.
+    verified_paths = verified_paths or {}
+    open_pulls = [p for p in pulls if p.get("state") == "open"]
+    unknown = [p.get("number") for p in open_pulls
+               if type(p.get("number")) is not int or p["number"] <= 0
+               or not verified_paths.get(p["number"])]
+    if unknown:
+        numbers = sorted({n for n in unknown if type(n) is int and n > 0})
+        detail = ": " + ", ".join(f"#{n}" for n in numbers) if numbers else ""
+        return None, "paused: open PR scope not verified" + detail
+    occupied = {path for p in open_pulls for path in verified_paths[p["number"]]}
     for _, _, _, issue, paths in candidates:
-        return issue, "eligible"
-    return None, "no unblocked, scoped, approved task"
+        if not occupied.intersection(paths):
+            return issue, "eligible"
+    return None, "paused: approved tasks overlap open PR changed files"
 
 def main():
     summary = ["## Cross-factory development queue", "",
@@ -249,7 +280,8 @@ def main():
         root = "https://api.github.com/repos/" + repo
         issues = github_pages(root + "/issues?state=open&per_page=100")
         pulls = github_pages(root + "/pulls?state=open&per_page=100")
-        issue, status = select_one(repo, issues, pulls)
+        paths_by_pr, incomplete = scan_open_pr_paths(root, pulls)
+        issue, status = select_one(repo, issues, pulls, paths_by_pr)
         summary.extend(["### " + repo, ""])
         if issue:
             paths = ", ".join(allowed_paths(issue.get("body")))
@@ -270,7 +302,7 @@ def main():
             summary.append("- REVIEW shared declared path " + path + ": " +
                            ", ".join(f"#{n}" for n in candidates) +
                            " (advisory; actual changed files not verified)")
-        overlaps, incomplete = changed_path_overlap(root, pulls)
+        overlaps = overlaps_from_paths(paths_by_pr)
         for path, candidates in overlaps:
             summary.append("- REVIEW shared changed file " + path + ": " +
                            ", ".join(f"#{n}" for n in candidates))
