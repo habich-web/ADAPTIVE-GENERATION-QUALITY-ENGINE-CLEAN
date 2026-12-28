@@ -83,3 +83,16 @@ buffer limits and architecture counts; it preserves fallback counts. The summary
 alone cannot authenticate the raw logs, prove visual parity or demonstrate true
 hardware acceleration. A successful validation therefore remains NOT_VERIFIED
 with promotion disabled.
+
+## Evidence interpretation
+
+| Evidence | What it can establish | What it cannot establish alone |
+| --- | --- | --- |
+| Synthetic fixtures | Validator regression coverage | Real gameplay quality |
+| Browser stage archive | Consistency of supplied stage records | Authenticated producer or full campaign completion |
+| FPS device context | Reported device and comparison settings | Verified hardware acceleration |
+| Fixed-camera VBO summary | Consistency of reported timing and buffer metrics | Visual parity or interactive gameplay FPS |
+
+Keep these evidence categories separate when comparing factory releases. A passing
+structural check is not a release approval. Missing runtime evidence must not be
+reported as a measured improvement.
